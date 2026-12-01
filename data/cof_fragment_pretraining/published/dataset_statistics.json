@@ -1,0 +1,252 @@
+{
+  "attempts": 180379,
+  "descriptor_quantiles": {
+    "heavy_atom_count": {
+      "max": 160,
+      "median": 116,
+      "min": 17,
+      "p05": 66,
+      "p95": 154
+    },
+    "molecular_weight": {
+      "max": 2179.592,
+      "median": 1529.727,
+      "min": 224.263,
+      "p05": 878.717,
+      "p95": 2020.944
+    }
+  },
+  "distributions": {
+    "aromatic_rings": {
+      "0": 7,
+      "1": 55,
+      "2": 224,
+      "3": 335,
+      "4": 561,
+      "5": 1225,
+      "6": 2001,
+      "7": 2610,
+      "8": 3555,
+      "9": 5395,
+      "10": 6664,
+      "11": 7117,
+      "12": 8566,
+      "13": 10248,
+      "14": 10383,
+      "15": 9623,
+      "16": 9863,
+      "17": 9638,
+      "18": 8247,
+      "19": 6689,
+      "20": 5301,
+      "21": 3896,
+      "22": 2812,
+      "23": 1820,
+      "24": 1159,
+      "25": 725,
+      "26": 455,
+      "27": 298,
+      "28": 233,
+      "29": 129,
+      "30": 96,
+      "31": 38,
+      "32": 20,
+      "33": 10,
+      "34": 2
+    },
+    "building_blocks": {
+      "2": 1444,
+      "3": 15841,
+      "4": 40045,
+      "5": 62670
+    },
+    "cores": {
+      "01": 26671,
+      "02": 28725,
+      "03": 27977,
+      "04": 27243,
+      "05": 25017,
+      "06": 5430,
+      "07": 5442,
+      "08": 5298,
+      "09": 4871,
+      "10": 5647,
+      "11": 28734,
+      "12": 23759,
+      "13": 26804,
+      "14": 26699,
+      "15": 25757,
+      "16": 28173,
+      "17": 6624,
+      "18": 6038,
+      "19": 5937,
+      "20": 5609,
+      "21": 4809,
+      "22": 4263,
+      "23": 6124,
+      "24": 18337,
+      "25": 4794,
+      "28": 26638,
+      "29": 27921,
+      "30": 30603,
+      "31": 26345,
+      "32": 27652
+    },
+    "evidence": {
+      "hypothetical": 120000
+    },
+    "formed_linkages": {
+      "1": 3431,
+      "2": 41231,
+      "3": 40045,
+      "4": 35293
+    },
+    "heavy_atom_bin_10": {
+      "10": 3,
+      "20": 97,
+      "30": 319,
+      "40": 1042,
+      "50": 2148,
+      "60": 3863,
+      "70": 6388,
+      "80": 8890,
+      "90": 12051,
+      "100": 14376,
+      "110": 15802,
+      "120": 15942,
+      "130": 14930,
+      "140": 12738,
+      "150": 10419,
+      "160": 992
+    },
+    "heteroatoms": {
+      "B": 317456,
+      "F": 114900,
+      "N": 1115672,
+      "O": 1375262,
+      "Si": 27921
+    },
+    "linkage_families": {
+      "redd:Azine": 18153,
+      "redd:BoronateEster": 17706,
+      "redd:Boroxine": 14407,
+      "redd:Hydrazone": 18115,
+      "redd:Imide": 16455,
+      "redd:Imine": 20207,
+      "redd:Triazine": 14957
+    },
+    "mw_bin_100_da": {
+      "200": 11,
+      "300": 88,
+      "400": 205,
+      "500": 606,
+      "600": 1029,
+      "700": 1934,
+      "800": 2847,
+      "900": 4175,
+      "1000": 6041,
+      "1100": 7349,
+      "1200": 9429,
+      "1300": 10887,
+      "1400": 11642,
+      "1500": 12827,
+      "1600": 12079,
+      "1700": 11402,
+      "1800": 10719,
+      "1900": 8962,
+      "2000": 6844,
+      "2100": 924
+    },
+    "remaining_groups": {
+      "2": 848,
+      "3": 4510,
+      "4": 11486,
+      "5": 20278,
+      "6": 23993,
+      "7": 21555,
+      "8": 16435,
+      "9": 10501,
+      "10": 6253,
+      "11": 2871,
+      "12": 1036,
+      "13": 212,
+      "14": 22
+    },
+    "rl_status": {
+      "compatible": 76,
+      "decomposition_failed": 60103,
+      "rjt_inconclusive": 8307,
+      "rjt_preprocessing_failed": 268,
+      "unsupported": 51246
+    },
+    "stages": {
+      "B": 1444,
+      "C": 118556
+    },
+    "terminal_roles": {
+      "Aldehyde": 234833,
+      "BoronicAcid": 177380,
+      "CarboxylicAnhydride": 38132,
+      "Catechol": 43593,
+      "Hydrazide": 54328,
+      "Nitrile": 128083,
+      "PrimaryAmine": 116650
+    },
+    "topology": {
+      "branched": 32654,
+      "linear": 57982,
+      "multi-arm": 29364
+    }
+  },
+  "duplicates": 29778,
+  "mean_pairwise_tanimoto": 0.20148433563953316,
+  "meets_minimum": true,
+  "minimum": 100000,
+  "rejected": {
+    "Heavy atom count exceeds 160": 18601
+  },
+  "rl_scope": {
+    "decomposition_failures": 66025,
+    "exact_check_outcomes": {
+      "completed": 412,
+      "resonance_budget": 7450,
+      "screened": 121942,
+      "timeout": 2196
+    },
+    "exceed_model_limits": 91349,
+    "fragments_with_unsupported_atoms": 48875,
+    "fully_compatible": 82,
+    "statuses": {
+      "compatible": 82,
+      "decomposition_failed": 66025,
+      "rjt_inconclusive": 9646,
+      "rjt_preprocessing_failed": 330,
+      "unsupported": 55917
+    },
+    "tested": 132000,
+    "unsupported_atoms": {
+      "F": 121664,
+      "Si": 28878
+    },
+    "unsupported_functional_groups": 0,
+    "unsupported_groups_by_name": {},
+    "unsupported_ring_systems": 18979,
+    "unsupported_rings_by_token": {
+      "C1=CC2C=CC1C=C2": 2138,
+      "C1C2CC3CC1CC(C2)C3": 17156
+    }
+  },
+  "sampled_tanimoto_pairs": 20000,
+  "scaffold_count": 107795,
+  "scaffolds_seen_once": 98989,
+  "selected": 120000,
+  "tanimoto_pairwise_quantiles": {
+    "max": 0.8918918918918919,
+    "median": 0.16279069767441862,
+    "min": 0.012048192771084338,
+    "p05": 0.06140350877192982,
+    "p95": 0.45588235294117646
+  },
+  "target": 120000,
+  "unique_pool": 132000
+}

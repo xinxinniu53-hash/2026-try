@@ -1,0 +1,14 @@
+{
+  "sampled_linkage_events": {
+    "redd:Azine": 1057,
+    "redd:BoronateEster": 892,
+    "redd:Boroxine": 440,
+    "redd:Hydrazone": 937,
+    "redd:Imide": 990,
+    "redd:Imine": 1181,
+    "redd:Triazine": 472
+  },
+  "sampled_structures_verified_against_rdkit": 2048,
+  "seed": 2026,
+  "unique_primary_rows_verified": 120000
+}

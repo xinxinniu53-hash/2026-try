@@ -42,6 +42,13 @@ See the [project audit](docs/AUDIT.md), [migration report](docs/MIGRATION.md), a
 [scientific validation report](docs/SCIENTIFIC_VALIDATION.md) for implementation
 details and verification results.
 
+## COF fragment pretraining data
+
+The finite ReDD-COFFEE fragment dataset and its provenance are documented in the
+[dataset report](docs/COF_FRAGMENT_DATASET_REPORT.md). The
+[build guide](scripts/cof_fragment_dataset/README.md) describes source retrieval,
+offline replay and compatibility checks with the current RJT vocabulary.
+
 ## Citation
 If you find our work relevant to your research, please cite:
 ```

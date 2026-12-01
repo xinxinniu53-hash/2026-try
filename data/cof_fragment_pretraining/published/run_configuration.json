@@ -1,0 +1,22 @@
+{
+  "attempt_limit": 1500000,
+  "chemistry_source_sha256": {
+    "assemble_cof_fragments.py": "660682c20e9983c234ca9d420adc09f4a4f3c3b2a1b19387d59657c511f24881",
+    "build_reaction_library.py": "dc23cb1988f302a3f13a9f6c0320217a58e58203c459d4037777adc630b00351",
+    "extract_linker_cores.py": "17d50dbd7504dc25a313a4a5ef1ba946048f148ea907f866d2c65250c0e6f85a",
+    "extract_reactive_groups.py": "c2beb08a74ff144be3b95a2fcb52c33710eeec83a8f8597fb75652b3a891d989",
+    "generate_monomers.py": "a9e4375bb61e390263d89a6f6e667ee98447b8db16bd72d5480d2de0b94b2f53",
+    "validate_fragments.py": "6db59092cc5b51621652fe94f1498097e7946906df93703126b603f5872b6877"
+  },
+  "fingerprint_bits": 2048,
+  "fingerprint_radius": 2,
+  "heavy_atom_limit": 160,
+  "maximum_size": 150000,
+  "minimum_size": 100000,
+  "pilot": false,
+  "random_seed": 2026,
+  "rdkit_version": "2024.03.2",
+  "source_content": "933381ad01f62ae91d86f4c459787777dbfc4b3ed8d80841c68ba16892b54e3e",
+  "source_revision": "b4fe65bd4c9ab140450e5e61a8a7d81eed0135eb",
+  "target_size": 120000
+}

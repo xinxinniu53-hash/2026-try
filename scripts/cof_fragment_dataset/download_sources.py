@@ -14,14 +14,29 @@ def git(checkout, *args):
     return subprocess.check_output(["git", "-C", str(checkout), *args], text=True).strip()
 
 
+def expected_source_paths():
+    sbu_paths = Path(__file__).with_name("support_sbu_paths.txt").read_text().splitlines()
+    paths = [str(SBU_PATH / f"{name}.{ext}") for name in sbu_paths for ext in ("chk", "sbu")]
+    return paths + ["README.md"] + [str(ASSEMBLY / "scripts" / file) for file in (
+        "Construct.py", "Database.py", "ParametersCombination.py", "SBU.py", "Topology.py", "build_database.py",
+    )]
+
+
 def verify_sources(root):
     manifest = read_json(root / "raw/source_manifest.json")
     if manifest["git_revision"] != SOURCE_REV:
         raise ValueError("Wrong supporting information revision")
-    if not manifest["files"]:
-        raise ValueError("Empty source manifest")
+    expected = {f"support/{path}" for path in expected_source_paths()}
+    filenames = [entry["filename"] for entry in manifest["files"]]
+    if len(filenames) != len(expected) or set(filenames) != expected:
+        raise ValueError("Source manifest differs from the pinned file inventory")
+    raw = root / "raw"
+    observed = {p.relative_to(raw).as_posix() for p in (raw / "support" / SBU_PATH).rglob("*")
+                if p.suffix in (".chk", ".sbu")}
+    if observed != {name for name in expected if name.startswith(f"support/{SBU_PATH}/")}:
+        raise ValueError("Raw SBU cache contains a missing or unmanifested structure")
     for entry in manifest["files"]:
-        path = root / "raw" / entry["filename"]
+        path = raw / entry["filename"]
         if sha256(path) != entry["sha256"]:
             raise ValueError(f"Source SHA256 mismatch for {path}")
     return manifest
@@ -33,11 +48,7 @@ def collect_sources(root, checkout=None):
         return verify_sources(root)
     if checkout is not None and git(checkout, "rev-parse", "HEAD") != SOURCE_REV:
         raise ValueError(f"Pass a supporting checkout at {SOURCE_REV}")
-    sbu_paths = Path(__file__).with_name("support_sbu_paths.txt").read_text().splitlines()
-    paths = [str(SBU_PATH / f"{name}.{ext}") for name in sbu_paths for ext in ("chk", "sbu")]
-    paths += ["README.md"] + [str(ASSEMBLY / "scripts" / file) for file in (
-        "Construct.py", "Database.py", "ParametersCombination.py", "SBU.py", "Topology.py", "build_database.py",
-    )]
+    paths = expected_source_paths()
     collected = datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat()
 
     def collect(name):
@@ -67,7 +78,7 @@ def collect_sources(root, checkout=None):
         files = list(pool.map(collect, paths))
     manifest = {"git_revision": SOURCE_REV, "source": SUPPORT, "files": files}
     write_json(root / "raw/source_manifest.json", manifest)
-    return manifest
+    return verify_sources(root)
 
 
 if __name__ == "__main__":

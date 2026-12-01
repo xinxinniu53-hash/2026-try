@@ -1,0 +1,18 @@
+{
+  "aldehydes": null,
+  "aromatic_ring_count": null,
+  "connected_components": null,
+  "distinct_molecular_cores": null,
+  "heavy_atom_count": null,
+  "imine_bonds": null,
+  "junction_tree_compatible": null,
+  "molecular_weight": null,
+  "nitrogen_atoms": null,
+  "primary_amines": null,
+  "rdkit_valid": false,
+  "smiles_as_supplied": "Nc1ccc(c2cc(c3ccc(/N=C/c4cc(c5cnc(c6ncc(c7cc(C=O)cc(C=O)c7)cc6)cc5)cc3)cc(c8ccc(N)cc8)c2)cc1",
+  "unmatched_open_parentheses_one_based": [
+    7
+  ],
+  "validation_error": "SMILES Parse Error: extra open parentheses for input: 'Nc1ccc(c2cc(c3ccc(/N=C/c4cc(c5cnc(c6ncc(c7cc(C=O)cc(C=O)c7)cc6)cc5)cc3)cc(c8ccc(N)cc8)c2)cc1'"
+}

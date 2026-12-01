@@ -15,17 +15,20 @@ def plot(root, output):
     figure, axes = plt.subplots(2, 3, figsize=(14, 8), layout="constrained")
     figure.suptitle(f"ReDD-COFFEE finite fragments · {stats['selected']:,} selected structures")
 
-    def histogram(axis, key, xlabel, width, color):
+    def histogram(axis, key, xlabel, width, color, align="edge"):
         pairs = sorted((float(k), v) for k, v in values[key].items())
         x, y = zip(*pairs)
-        axis.bar(x, y, width=width, align="edge", color=color)
+        axis.bar(x, y, width=width, align=align, color=color)
         axis.set(xlabel=xlabel, ylabel="Fragments")
 
     histogram(axes[0, 0], "mw_bin_100_da", "Molecular weight (Da)", 92, "#28737a")
     histogram(axes[0, 1], "heavy_atom_bin_10", "Heavy atoms", 9.2, "#28737a")
-    histogram(axes[1, 0], "aromatic_rings", "Aromatic rings", 0.88, "#28737a")
-    histogram(axes[1, 1], "building_blocks", "Original cores per fragment", 0.88, "#28737a")
-    families = sorted((k.removeprefix("redd:"), v) for k, v in values["linkage_families"].items())
+    histogram(axes[1, 0], "aromatic_rings", "Aromatic rings", 0.88, "#28737a", align="center")
+    histogram(axes[1, 1], "building_blocks", "Original cores per fragment", 0.88, "#28737a", align="center")
+    axes[1, 1].set_xticks(sorted(map(int, values["building_blocks"])))
+    names = {"BoronateEster": "Boronate ester", "Hydrazone": "Acylhydrazone"}
+    families = sorted((names.get(k.removeprefix("redd:"), k.removeprefix("redd:")), v)
+                      for k, v in values["linkage_families"].items())
     axes[0, 2].barh([k for k, _ in families], [n for _, n in families], color="#3c5582")
     axes[0, 2].set(xlabel="Fragments", ylabel="Linkage family")
 
