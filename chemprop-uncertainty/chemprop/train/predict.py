@@ -49,7 +49,7 @@ def predict(model: nn.Module,
         if not aleatoric and not mc_dropout:
             with torch.no_grad():
                 batch_preds = model(batch, features_batch)
-            batch_preds = batch_preds.data.cpu().numpy()
+            batch_preds = batch_preds.detach().cpu().numpy()
 
             # Inverse scale if regression
             if scaler is not None:
@@ -64,8 +64,8 @@ def predict(model: nn.Module,
                 batch_preds, batch_logvar = model(batch, features_batch)
                 batch_var = torch.exp(batch_logvar)
                 batch_var[torch.isinf(batch_var)] = 1000.0
-            batch_preds = batch_preds.data.cpu().numpy()
-            batch_ale_unc = batch_var.data.cpu().numpy()
+            batch_preds = batch_preds.detach().cpu().numpy()
+            batch_ale_unc = batch_var.detach().cpu().numpy()
 
             # Inverse scale if regression
             if scaler is not None:
@@ -89,8 +89,8 @@ def predict(model: nn.Module,
                 batch_preds = torch.mean(torch.stack(P_mean), 0)
                 batch_epi_unc = torch.var(torch.stack(P_mean), 0)
 
-            batch_preds = batch_preds.data.cpu().numpy()
-            batch_epi_unc = batch_epi_unc.data.cpu().numpy()
+            batch_preds = batch_preds.detach().cpu().numpy()
+            batch_epi_unc = batch_epi_unc.detach().cpu().numpy()
 
             # Inverse scale if regression
             if scaler is not None:
@@ -118,9 +118,9 @@ def predict(model: nn.Module,
                 batch_ale_unc = torch.mean(torch.stack(P_logvar), 0)
                 batch_epi_unc = torch.var(torch.stack(P_mean), 0)
 
-            batch_preds = batch_preds.data.cpu().numpy()
-            batch_ale_unc = batch_ale_unc.data.cpu().numpy()
-            batch_epi_unc = batch_epi_unc.data.cpu().numpy()
+            batch_preds = batch_preds.detach().cpu().numpy()
+            batch_ale_unc = batch_ale_unc.detach().cpu().numpy()
+            batch_epi_unc = batch_epi_unc.detach().cpu().numpy()
 
             # Inverse scale if regression
             if scaler is not None:

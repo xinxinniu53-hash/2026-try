@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from ast import literal_eval
+
 import logging
 from typing import List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
-import rdkit.Chem as Chem
+from rdkit import Chem
 
 from rjt_rl.utils.path_like import AnyPathLikeType
 
@@ -25,9 +27,14 @@ class Vocab(object):
         if valences is None:
             self.valences = None
         else:
-            self.valences = [eval(v) for v in valences]
+            self.valences = [literal_eval(v) for v in valences]
 
-        word_sizes = [Chem.MolFromSmiles(w).GetNumAtoms() for w in self.vocab]
+        word_sizes = []
+        for wid, smiles in enumerate(self.vocab):
+            mol = Chem.MolFromSmiles(smiles) if isinstance(smiles, str) and smiles else None
+            if mol is None:
+                raise ValueError(f"RDKit rejected vocabulary token {wid}: {smiles!r}")
+            word_sizes.append(mol.GetNumAtoms())
         self.word_sizes = np.asarray(word_sizes)
         self.not_bond_mask = self.word_sizes != 2
         self.singleton_mask = self.word_sizes == 1

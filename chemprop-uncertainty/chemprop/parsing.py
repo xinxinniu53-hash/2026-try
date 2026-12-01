@@ -32,6 +32,8 @@ def add_predict_args(parser: ArgumentParser):
                         help='Path to model checkpoint (.pt file)')
     parser.add_argument('--batch_size', type=int, default=256,
                         help='Batch size')
+    parser.add_argument('--trusted_legacy_checkpoint', action='store_true',
+                        help='Allow pickle loading for verified legacy checkpoints only')
     parser.add_argument('--no_cuda', action='store_true', default=False,
                         help='Turn off cuda')
     parser.add_argument('--features_generator', type=str, nargs='*',
@@ -129,6 +131,8 @@ def add_train_args(parser: ArgumentParser):
                         help='Skip non-essential print statements')
     parser.add_argument('--log_frequency', type=int, default=10,
                         help='The number of batches between each logging of the training loss')
+    parser.add_argument('--trusted_legacy_checkpoint', action='store_true',
+                        help='Allow pickle loading for verified legacy checkpoints only')
     parser.add_argument('--no_cuda', action='store_true', default=False,
                         help='Turn off cuda')
     parser.add_argument('--show_individual_scores', action='store_true', default=False,

@@ -12,6 +12,7 @@ import torch.optim as optim
 from pytorch_pfn_extras.training.triggers.minmax_value_trigger import MinValueTrigger
 
 from rjt_rl.extensions.invoke_gc import InvokeGC
+from rjt_rl.utils.device import resolve_device
 from rjt_rl.rjt.vocab import Vocab, load_vocab
 from rjt_rl.rl.datasets.expert_dataset2 import ExpertDataset2
 from rjt_rl.rl.datasets.expert_dataset_collator import PretrainDatasetCollator
@@ -99,13 +100,14 @@ def expert_pretrain(
         shuffle=shuffle,
         collate_fn=collator,
         num_workers=args.num_workers,
+        multiprocessing_context="spawn" if args.num_workers else None,
     )
 
     env = create_env_fn()
     env.init(vocab)
     env.seed(args.seed)
 
-    device = torch.device("cuda:{}".format(args.gpu) if args.gpu >= 0 else "cpu")
+    device = resolve_device(args.gpu)
     model = create_model_fn(vocab, env, args)
 
     model.to(device)
@@ -131,14 +133,12 @@ def expert_pretrain(
 
     if args.snap_freq is not None and args.snap_freq > 0:
         logger.info(f"snap freq: {args.snap_freq}")
-        writer = E.snapshot_writers.SimpleWriter()
-        snp = E.snapshot(writer=writer, filename=args.snap_name)
+        snp = E.snapshot(filename=args.snap_name)
         manager.extend(snp, trigger=(args.snap_freq, "iteration"))
 
     if args.save_best_snapshot:
         best_key = "main/loss"
-        writer = E.snapshot_writers.SimpleWriter()
-        snp = E.snapshot(writer=writer, filename="best_model.pt")
+        snp = E.snapshot(filename="best_model.pt")
         manager.extend(snp, trigger=MinValueTrigger(best_key))
         manager.extend(
             lambda _: logger.info("*** min value updated"),
@@ -169,7 +169,7 @@ def expert_pretrain(
     if args.resume is not None:
         if Path(args.resume).exists():
             logger.info(f"resume from {args.resume}")
-            state = torch.load(args.resume)  # type: ignore
+            state = torch.load(args.resume, map_location="cpu", weights_only=True)  # type: ignore
             manager.load_state_dict(state)
         else:
             logger.info(f"Snapshot file {args.resume} not found (ignored).")

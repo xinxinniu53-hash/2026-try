@@ -55,16 +55,13 @@ def train(model: nn.Module,
         mol_batch = MoleculeDataset(data[i:i + args.batch_size])
         smiles_batch, features_batch, target_batch = mol_batch.smiles(), mol_batch.features(), mol_batch.targets()
         batch = smiles_batch
-        mask = torch.Tensor([[x is not None for x in tb] for tb in target_batch])
-        targets = torch.Tensor([[0 if x is None else x for x in tb] for tb in target_batch])
-
-        if next(model.parameters()).is_cuda:
-            mask, targets = mask.cuda(), targets.cuda()
-
-        class_weights = torch.ones(targets.shape)
-
-        if args.cuda:
-            class_weights = class_weights.cuda()
+        parameter = next(model.parameters())
+        mask = torch.tensor([[x is not None for x in tb] for tb in target_batch], device=parameter.device)
+        targets = torch.tensor(
+            [[0 if x is None else x for x in tb] for tb in target_batch],
+            device=parameter.device, dtype=parameter.dtype,
+        )
+        class_weights = torch.ones_like(targets)
 
         # Run model
         model.zero_grad()
@@ -79,7 +76,7 @@ def train(model: nn.Module,
                 loss = loss_func(preds, targets) * class_weights * mask
         else:
             means, logvars = model(batch, features_batch)
-            logvars[torch.isinf(logvars)] = 1000.0
+            logvars = logvars.masked_fill(torch.isinf(logvars), 1000.0)
             loss = loss_func(targets, means, logvars) * class_weights * mask
 
         loss = loss.sum() / mask.sum()

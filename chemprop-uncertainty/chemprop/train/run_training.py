@@ -38,8 +38,9 @@ def run_training(args: Namespace, logger: Logger = None) -> List[float]:
         debug = info = print
 
     # Set GPU
-    if args.gpu is not None:
-        torch.cuda.set_device(args.gpu)
+    device = torch.device(
+        "cpu" if not args.cuda else "cuda" if args.gpu is None else f"cuda:{args.gpu}"
+    )
 
     # Print args
     debug(pformat(vars(args)))
@@ -165,16 +166,14 @@ def run_training(args: Namespace, logger: Logger = None) -> List[float]:
         # Load/build model
         if args.checkpoint_paths is not None:
             debug(f'Loading model {model_idx} from {args.checkpoint_paths[model_idx]}')
-            model = load_checkpoint(args.checkpoint_paths[model_idx], current_args=args, logger=logger)
+            model = load_checkpoint(args.checkpoint_paths[model_idx], current_args=args, device=device, logger=logger, trusted_legacy=args.trusted_legacy_checkpoint)
         else:
             debug(f'Building model {model_idx}')
             model = build_model(args)
 
         debug(model)
         debug(f'Number of parameters = {param_count(model):,}')
-        if args.cuda:
-            debug('Moving model to cuda')
-            model = model.cuda()
+        model.to(device)
 
         # Ensure that model is saved in correct location for evaluation if 0 epochs
         save_checkpoint(os.path.join(save_dir, 'model.pt'), model, scaler, features_scaler, args)
@@ -239,7 +238,7 @@ def run_training(args: Namespace, logger: Logger = None) -> List[float]:
 
         # Evaluate on test set using model with best validation score
         info(f'Model {model_idx} best validation {args.metric} = {best_score:.6f} on epoch {best_epoch}')
-        model = load_checkpoint(os.path.join(save_dir, 'model.pt'), cuda=args.cuda, logger=logger)
+        model = load_checkpoint(os.path.join(save_dir, 'model.pt'), device=device, logger=logger)
 
         # Get only the predictions (first entry)
         test_preds = predict(

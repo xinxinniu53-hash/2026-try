@@ -150,6 +150,6 @@ def build_model(args: Namespace) -> nn.Module:
     initialize_weights(model)
 
     if args.epistemic == 'mc_dropout':
-        args.reg_acc.initialize(cuda=args.cuda)
+        args.reg_acc.initialize()
 
     return model

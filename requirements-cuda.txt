@@ -1,0 +1,3 @@
+# Official PyTorch CUDA 12.8 wheel for Linux x86-64 and CPython 3.12.
+torch @ https://download-r2.pytorch.org/whl/cu128/torch-2.8.0%2Bcu128-cp312-cp312-manylinux_2_28_x86_64.whl#sha256=4354fc05bb79b208d6995a04ca1ceef6a9547b1c4334435574353d381c55087c
+-r requirements.txt

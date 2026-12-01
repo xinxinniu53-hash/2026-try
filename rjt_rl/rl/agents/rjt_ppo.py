@@ -136,8 +136,8 @@ class RJTPPO(PPO):  # type: ignore
             )
         loss_entropy = -torch.mean(entropy)
 
-        self.value_loss_record.append(float(loss_value_func))
-        self.policy_loss_record.append(float(loss_policy))
+        self.value_loss_record.append(loss_value_func.detach().item())
+        self.policy_loss_record.append(loss_policy.detach().item())
 
         return loss_policy, loss_value_func, loss_entropy
 

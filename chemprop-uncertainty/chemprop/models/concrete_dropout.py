@@ -78,12 +78,12 @@ class RegularizationAccumulator:
     def notify_loss(self, depth):
         self.size += depth
 
-    def initialize(self, cuda):
+    def initialize(self):
         self.arr = torch.empty(self.size)
-        if cuda:
-            self.arr = self.arr.cuda()
 
     def add_loss(self, loss):
+        if self.i == 0:
+            self.arr = self.arr.to(loss)
         self.arr[self.i] = loss
         self.i += 1
 

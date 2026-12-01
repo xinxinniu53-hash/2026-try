@@ -37,6 +37,7 @@ class MPNEncoder(nn.Module):
         self.args = args
 
 
+        self.register_buffer("_placement", torch.empty(0), persistent=False)
         if self.features_only:
             return
 
@@ -85,24 +86,20 @@ class MPNEncoder(nn.Module):
         :return: A PyTorch tensor of shape (num_molecules, hidden_size) containing the encoding of each molecule.
         """
         if self.use_input_features:
-            features_batch = torch.from_numpy(np.stack(features_batch)).float()
-
-            if self.args.cuda:
-                features_batch = features_batch.cuda()
+            features_batch = torch.as_tensor(
+                np.stack(features_batch), device=self._placement.device, dtype=self._placement.dtype
+            )
 
             if self.features_only:
                 return features_batch
 
         f_atoms, f_bonds, a2b, b2a, b2revb, a_scope, b_scope = mol_graph.get_components()
 
+        device, dtype = self._placement.device, self._placement.dtype
+        f_atoms, f_bonds = (x.to(device=device, dtype=dtype) for x in (f_atoms, f_bonds))
+        a2b, b2a, b2revb = (x.to(device) for x in (a2b, b2a, b2revb))
         if self.atom_messages:
-            a2a = mol_graph.get_a2a()
-
-        if self.args.cuda or next(self.parameters()).is_cuda:
-            f_atoms, f_bonds, a2b, b2a, b2revb = f_atoms.cuda(), f_bonds.cuda(), a2b.cuda(), b2a.cuda(), b2revb.cuda()
-
-            if self.atom_messages:
-                a2a = a2a.cuda()
+            a2a = mol_graph.get_a2a().to(device)
 
         # Input
         if self.atom_messages:

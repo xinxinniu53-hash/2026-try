@@ -10,7 +10,7 @@ from rdkit import Chem
 from rdkit.Chem import Descriptors
 from rdkit.Chem import AllChem
 from rdkit import DataStructs
-from rdkit.Chem.rdMolDescriptors import GetMorganFingerprintAsBitVect
+from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
 from torch.utils import data
 from torch_geometric.data import Data
 from torch_geometric.data import InMemoryDataset
@@ -367,7 +367,7 @@ class MoleculeDataset(InMemoryDataset):
         self.transform, self.pre_transform, self.pre_filter = transform, pre_transform, pre_filter
 
         if not empty:
-            self.data, self.slices = torch.load(self.processed_paths[0])
+            self.data, self.slices = torch.load(self.processed_paths[0], map_location="cpu", weights_only=False)
 
 
     def get(self, idx):
@@ -469,8 +469,8 @@ def create_circular_fingerprint(mol, radius, size, chirality):
     :param chirality:
     :return: np array of morgan fingerprint
     """
-    fp = GetMorganFingerprintAsBitVect(mol, radius,
-                                       nBits=size, useChirality=chirality)
+    fp = GetMorganGenerator(radius=radius, fpSize=size,
+                            includeChirality=chirality).GetFingerprint(mol)
     return np.array(fp)
 
 class MoleculeFingerprintDataset(data.Dataset):

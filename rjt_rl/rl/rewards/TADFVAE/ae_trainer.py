@@ -116,7 +116,7 @@ class AETrainer():
             print('  Epoch {}/{}\t Time: {:.3f}\t Loss: {:.8f} Test Loss : {:.8f}'
                         .format(epoch + 1, self.n_epochs, epoch_train_time, loss_epoch / n_batches, test_loss))
 
-        ae_net.load_state_dict(torch.load(self.save_model))
+        ae_net.load_state_dict(torch.load(self.save_model, map_location="cpu", weights_only=True))
         pretrain_time = time.time() - start_time
 
         return ae_net
@@ -166,7 +166,7 @@ class AETrainer():
         start_time = time.time()
         net.train()
 
-        min_loss_epoch = np.float('inf')
+        min_loss_epoch = float('inf')
         min_cnt = 0
         for epoch in range(self.n_epochs):
 
@@ -205,7 +205,7 @@ class AETrainer():
                 if min_cnt > 5:
                     break
 
-        net.load_state_dict(torch.load(self.save_model))
+        net.load_state_dict(torch.load(self.save_model, map_location="cpu", weights_only=True))
         self.train_time = time.time() - start_time
         self.c = self.c.cpu().data.numpy().tolist()
         print('Finished SVDD training.')

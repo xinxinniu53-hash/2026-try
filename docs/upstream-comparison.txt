@@ -1,0 +1,31 @@
+Files upstream/rjt_rl/nn/site_tree/embed_site_info.py and RL-uncertainty/rjt_rl/nn/site_tree/embed_site_info.py differ
+Files upstream/rjt_rl/nn/site_tree/site_tree_encoder.py and RL-uncertainty/rjt_rl/nn/site_tree/site_tree_encoder.py differ
+Files upstream/rjt_rl/nn/tree/tree_encoder.py and RL-uncertainty/rjt_rl/nn/tree/tree_encoder.py differ
+Files upstream/rjt_rl/rjt/chemutils.py and RL-uncertainty/rjt_rl/rjt/chemutils.py differ
+Files upstream/rjt_rl/rjt/mol_tree.py and RL-uncertainty/rjt_rl/rjt/mol_tree.py differ
+Files upstream/rjt_rl/rjt/mol_tree_node.py and RL-uncertainty/rjt_rl/rjt/mol_tree_node.py differ
+Files upstream/rjt_rl/rjt/rdkit_utils.py and RL-uncertainty/rjt_rl/rjt/rdkit_utils.py differ
+Files upstream/rjt_rl/rjt/tree_utils.py and RL-uncertainty/rjt_rl/rjt/tree_utils.py differ
+Files upstream/rjt_rl/rl/agents/rjt_ppo.py and RL-uncertainty/rjt_rl/rl/agents/rjt_ppo.py differ
+Files upstream/rjt_rl/rl/datasets/expert_dataset2.py and RL-uncertainty/rjt_rl/rl/datasets/expert_dataset2.py differ
+Only in RL-uncertainty/rjt_rl/rl: delete_tree_node_0401.log
+Files upstream/rjt_rl/rl/envs/mol_env_base.py and RL-uncertainty/rjt_rl/rl/envs/mol_env_base.py differ
+Files upstream/rjt_rl/rl/envs/rjt_mol_env.py and RL-uncertainty/rjt_rl/rl/envs/rjt_mol_env.py differ
+Only in RL-uncertainty/rjt_rl/rl/envs: rjt_mol_env0.py
+Files upstream/rjt_rl/rl/envs/states.py and RL-uncertainty/rjt_rl/rl/envs/states.py differ
+Files upstream/rjt_rl/rl/models/policy_pretrain_wrapper.py and RL-uncertainty/rjt_rl/rl/models/policy_pretrain_wrapper.py differ
+Only in RL-uncertainty/rjt_rl/rl/models: reverse_RL_reward_net.py
+Files upstream/rjt_rl/rl/models/rjt_policy_net.py and RL-uncertainty/rjt_rl/rl/models/rjt_policy_net.py differ
+Only in RL-uncertainty/rjt_rl/rl/rewards: MPNN_reward.py
+Only in RL-uncertainty/rjt_rl/rl/rewards: TADFVAE
+Files upstream/rjt_rl/rl/rewards/__init__.py and RL-uncertainty/rjt_rl/rl/rewards/__init__.py differ
+Files upstream/rjt_rl/rl/rewards/base_mol_reward.py and RL-uncertainty/rjt_rl/rl/rewards/base_mol_reward.py differ
+Files upstream/rjt_rl/rl/rewards/base_reward.py and RL-uncertainty/rjt_rl/rl/rewards/base_reward.py differ
+Only in upstream/rjt_rl/rl/rewards: fpscores.pkl.gz
+Files upstream/rjt_rl/rl/rewards/penalized_logp_reward.py and RL-uncertainty/rjt_rl/rl/rewards/penalized_logp_reward.py differ
+Only in RL-uncertainty/rjt_rl/rl/rewards: pre_model
+Only in upstream/rjt_rl/rl/rewards: sa_score.py
+Only in RL-uncertainty/rjt_rl/rl/rewards: try_TADF4.py
+Only in RL-uncertainty/rjt_rl/rl/training: IRLtrainer.py
+Files upstream/rjt_rl/rl/training/ppo_trainer.py and RL-uncertainty/rjt_rl/rl/training/ppo_trainer.py differ
+Files upstream/rjt_rl/utils/make_dataset.py and RL-uncertainty/rjt_rl/utils/make_dataset.py differ

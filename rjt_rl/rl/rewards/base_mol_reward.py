@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Optional
 
+import torch
+
 from rjt_rl.rl.envs.states import State
+from rjt_rl.utils.device import resolve_device
 
 from .base_reward import BaseReward
 
@@ -13,6 +17,9 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class BaseMolRewardConfig:
+    gpu: Optional[int] = None
+    trusted_legacy_checkpoint: bool = False
+    tadf_checkpoint: Optional[str] = None
     valid_step_reward: float = 0.1
     invalid_step_reward: float = 0.0
     use_final_reward: bool = False
@@ -92,6 +99,19 @@ class BaseMolReward(BaseReward):
         self.reuse_step_score = config.reuse_step_score
         logger.info(f"score_until_dup_count: {self.score_until_dup_count}")
         self.known_smiles = {}
+
+    @staticmethod
+    def reward_device(config: BaseMolRewardConfig) -> torch.device:
+        gpu = config.gpu
+        if gpu is None:
+            gpu = 0 if torch.cuda.is_available() else -1
+        return resolve_device(gpu)
+
+    @staticmethod
+    def tadf_checkpoint(config: BaseMolRewardConfig) -> Path:
+        if config.tadf_checkpoint:
+            return Path(config.tadf_checkpoint)
+        return Path(__file__).parent / "TADFVAE/trained_model/TADF_self_check.pt"
 
     def step_reward(self, current_state: State, next_state: Optional[State]) -> float:
         if self.use_final_reward:

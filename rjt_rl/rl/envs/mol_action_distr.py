@@ -199,6 +199,7 @@ class MolActionDistr3(Distribution):
         return site2_scores
 
     def log_prob(self, actions: torch.Tensor) -> torch.Tensor:
+        actions = actions.to(device=self.targ_distrib.logits.device, dtype=torch.long)
         masked_actions = actions.clone().detach()
         masked_actions[actions == -1] = 0
 
@@ -229,8 +230,7 @@ class MolActionDistr3(Distribution):
 
 
 def select_index_dim1(in_tensor: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
-    if not index.is_cuda:
-        index = index.to(in_tensor.device)
+    index = index.to(device=in_tensor.device, dtype=torch.long)
     targ_idx = index[:, None, None]
     targ_idx = targ_idx.repeat_interleave(in_tensor.shape[2], dim=2)
     out_tensor = torch.gather(in_tensor, dim=1, index=targ_idx)

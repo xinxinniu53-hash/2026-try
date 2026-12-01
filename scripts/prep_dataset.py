@@ -1,7 +1,6 @@
 import argparse
 import logging
 import random
-from distutils.util import strtobool
 
 import numpy as np
 import pandas as pd
@@ -11,6 +10,15 @@ from rjt_rl.utils import make_dataset3
 from rjt_rl.utils.make_dataset import write_vocab
 
 logger = logging.getLogger(__name__)
+
+
+def parse_bool(value):
+    value = value.lower()
+    if value in {"y", "yes", "t", "true", "on", "1"}:
+        return True
+    if value in {"n", "no", "f", "false", "off", "0"}:
+        return False
+    raise argparse.ArgumentTypeError(f"invalid boolean: {value}")
 
 
 def load_smiles(args):
@@ -43,11 +51,11 @@ def main():
     parser.add_argument("--compute_mst", action="store_true", default=None)
     parser.add_argument("-n", "--limit_num", type=int, default=None)
     parser.add_argument("--split", type=int, default=1)
-    parser.add_argument("--no_brg_ring", type=strtobool, default=False)
+    parser.add_argument("--no_brg_ring", type=parse_bool, default=False)
     parser.add_argument("--max_ring_size", type=int, default=8)
     parser.add_argument("--seed", type=int, default=0, help="random num seed")
     # parser.add_argument(
-    #     "--reroot_tree", type=strtobool, default=False, help="reroot tree"
+    #     "--reroot_tree", type=parse_bool, default=False, help="reroot tree"
     # )
 
     parser.add_argument("--ncpu", type=int, default=36)

@@ -5,17 +5,10 @@ Implementation of "coming soon" by Xinxin Niu, Yanfeng Dang, Yajing Sun, and Wen
 # ![](png/TOC.png)
 
 ## Environment
-This package run under the environment:
-* Python: 3.8
 
-To install the package and dependencies:
-```
-conda create -n RL-uncertainty python==3.8.0
-source activate RL-uncertainty
-pip install setuptools==57.5.0
-pip install .
-pip install pyg_lib torch_scatter torch_sparse torch_cluster torch_spline_conv -f https://data.pyg.org/whl/torch-2.4.1+cu121.html
-```
+See [installation and GPU validation](docs/INSTALL.md) for the Python 3.12 CPU and
+CUDA 12.8 profiles. Use a dedicated environment so that the vendored Chemprop
+models resolve to this project's uncertainty-aware implementation.
 
 ## Prerequisites for Running RL-uncertainty
 1.data/FORMAT_vocab.csv: This is a non-redundant fragment set obtained by applying the Mol Tree principle to decompose all samples in the FORMAD dataset. To generate this file:
@@ -38,10 +31,16 @@ python train.py --data_path data/SA_score.csv --split_sizes 0.8 0.1 0.1 --epochs
 6.rjt_rl/, scripts/: These directories contain the core code. In particular, rjt_rl/rjt implements the Mol Tree representation, and rjt_rl/rl includes the code for the agent, environment, and reward functions.
 
 ## Usage
-You can run a simple example using the following command:
+
+Run a small uncertainty-aware PPO job and checkpoint resume without the research checkpoints:
+
+```sh
+python examples/smoke_training.py --gpu -1
 ```
-bash examples/RL/run_step_dup_SA_rdkit.sh
-```
+
+See the [project audit](docs/AUDIT.md), [migration report](docs/MIGRATION.md), and
+[scientific validation report](docs/SCIENTIFIC_VALIDATION.md) for implementation
+details and verification results.
 
 ## Citation
 If you find our work relevant to your research, please cite:

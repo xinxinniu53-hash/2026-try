@@ -57,7 +57,7 @@ for line in lines:
         ind2line[line.split()[0]] = line.strip()
 
 save_model = "./trained_model/TADF_self_check.pt"
-trainer.ae_net.load_state_dict(torch.load(save_model))
+trainer.ae_net.load_state_dict(torch.load(save_model, map_location="cpu", weights_only=True))
 trainer.ae_net.eval()
 
 unlab = score(trainer, unlabel_xs, device).cpu().detach().numpy().reshape(-1)

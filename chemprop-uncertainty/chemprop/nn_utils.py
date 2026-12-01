@@ -139,7 +139,7 @@ def compute_molecule_vectors(model: nn.Module, data: MoleculeDataset, batch_size
             batch_vecs = model(batch, features_batch)
 
         # Collect vectors
-        batch_vecs = batch_vecs.data.cpu().numpy()
+        batch_vecs = batch_vecs.detach().cpu().numpy()
         vecs.extend(batch_vecs)
 
     return vecs

@@ -37,12 +37,9 @@ class similarityReward(BaseMolReward):
 class TADFscoreReward(BaseMolReward):
     def __init__(self, config):
         super().__init__(config)
-        os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
-        cmd = set_cuda_visible_device(1)
-        os.environ["CUDA_VISIBLE_DEVICES"] = cmd
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = self.reward_device(config)
         self.autoencoder = AutoEncoder(200).to(self.device)
-        save_model = "/home/xinxinniu/2025_Mol_Prompt/RJT-RL-master/rjt_rl/rl/rewards/TADFVAE/trained_model/TADF_self_check.pt"
+        save_model = self.tadf_checkpoint(config)
         self.trainer = AETrainer(
             self.autoencoder,
             None,
@@ -56,7 +53,7 @@ class TADFscoreReward(BaseMolReward):
             device=self.device,
             lr_decay=1.0,
         )
-        self.trainer.ae_net.load_state_dict(torch.load(save_model, weights_only=True))
+        self.trainer.ae_net.load_state_dict(torch.load(save_model, map_location="cpu", weights_only=True))
         self.trainer.ae_net.eval()
 
     def calc_score(self, state: State) -> float:
@@ -65,7 +62,7 @@ class TADFscoreReward(BaseMolReward):
         data = make_npz_file(smiles)
         try:
             _, unlabel_xs, _,_ = get_dataset_dataloader(
-                data, batch_size=1, num_workers=1
+                data, batch_size=1, num_workers=0
             )
             unlab = score(self.trainer, unlabel_xs, self.device).cpu().detach().numpy().reshape(-1)
             if unlab>0:
@@ -84,12 +81,12 @@ class PropReward(BaseMolReward):
         # os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
         # cmd = set_cuda_visible_device(0)
         # os.environ["CUDA_VISIBLE_DEVICES"] = cmd
-        self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        self.device = self.reward_device(config)
         print(self.device,'self.device')
         self.model = GNN_graphpred(num_layer=5, emb_dim=300, num_tasks=1, JK = 'last', drop_ratio = 0.5, graph_pooling = 'mean', gnn_type = 'gin')
         self.save_model = config.prop_model
         # self.model.from_pretrained(save_model)
-        self.model.load_state_dict(torch.load(self.save_model))
+        self.model.load_state_dict(torch.load(self.save_model, map_location="cpu", weights_only=True))
         self.model.to(self.device)
         self.model.eval()
 
@@ -118,15 +115,15 @@ class PropReward2(BaseMolReward):
         # os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
         # cmd = set_cuda_visible_device(0)
         # os.environ["CUDA_VISIBLE_DEVICES"] = cmd
-        self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        self.device = self.reward_device(config)
         print(self.device,'self.device')
         self.model1 = GNN_graphpred(num_layer=5, emb_dim=300, num_tasks=1, JK = 'last', drop_ratio = 0.5, graph_pooling = 'mean', gnn_type = 'gin')
         self.model2 = GNN_graphpred(num_layer=5, emb_dim=300, num_tasks=1, JK = 'last', drop_ratio = 0.5, graph_pooling = 'mean', gnn_type = 'gin')
         self.save_model1 = config.prop_model1
         self.save_model2 = config.prop_model2
         # self.model.from_pretrained(save_model)
-        self.model1.load_state_dict(torch.load(self.save_model1))
-        self.model2.load_state_dict(torch.load(self.save_model2))
+        self.model1.load_state_dict(torch.load(self.save_model1, map_location="cpu", weights_only=True))
+        self.model2.load_state_dict(torch.load(self.save_model2, map_location="cpu", weights_only=True))
         self.model1.to(self.device)
         self.model2.to(self.device)
         self.model1.eval()

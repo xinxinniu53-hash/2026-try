@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 import pickle
 import random
 from multiprocessing import Pool
@@ -16,7 +16,8 @@ import argparse
 from .ae_trainer import AETrainer
 from .dataloader import *
 from .model import *
-from .utils import score, set_cuda_visible_device
+from .utils import score
+from rjt_rl.utils.device import resolve_device
 
 def make_results(smiles):
     properties = []
@@ -84,10 +85,10 @@ def make_npz_file_list(smiles_list):
 
 
 if __name__ == "__main__":
-    os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
-    cmd = set_cuda_visible_device(1)
-    os.environ["CUDA_VISIBLE_DEVICES"] = cmd
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    parser = argparse.ArgumentParser(description="Check the bundled TADF autoencoder")
+    parser.add_argument("--gpu", type=int, default=-1)
+    args = parser.parse_args()
+    device = resolve_device(args.gpu)
     torch.manual_seed(0)
 
     random.seed(0)
@@ -98,7 +99,7 @@ if __name__ == "__main__":
 
     autoencoder = AutoEncoder(200)
     autoencoder.to(device)
-    save_model = "./trained_model/TADF_self_check.pt"
+    save_model = Path(__file__).parent / "trained_model/TADF_self_check.pt"
     trainer = AETrainer(
         autoencoder,
         None,
@@ -114,10 +115,9 @@ if __name__ == "__main__":
     )
 
     _, unlabel_xs, _,_ = get_dataset_dataloader(
-        data, batch_size=1, num_workers=1
+        data, batch_size=1, num_workers=0
     )
-    save_model = "./trained_model/TADF_self_check.pt"
-    trainer.ae_net.load_state_dict(torch.load(save_model,weights_only=True))
+    trainer.ae_net.load_state_dict(torch.load(save_model, map_location="cpu", weights_only=True))
     trainer.ae_net.eval()
 
     unlab = score(trainer, unlabel_xs, device).cpu().detach().numpy().reshape(-1)

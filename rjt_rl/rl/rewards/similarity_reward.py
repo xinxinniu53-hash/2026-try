@@ -5,7 +5,7 @@ from typing import Any
 
 from omegaconf import MISSING
 from rdkit import Chem, DataStructs
-from rdkit.Chem import AllChem
+from rdkit.Chem.rdFingerprintGenerator import GetMorganFeatureAtomInvGen, GetMorganGenerator
 
 from rjt_rl.rl.envs.states import State
 
@@ -32,12 +32,13 @@ class SimilarityReward(BaseMolReward):
         self.sim_scale = config.scale
         self.fp_radius = config.fp_radius
         self.fp_bits = config.fp_bits
+        self.fp_generator = GetMorganGenerator(
+            radius=self.fp_radius, atomInvariantsGenerator=GetMorganFeatureAtomInvGen(),
+        )
         self.targ_fp = self.calc_fp(self.target_mol)
 
     def calc_fp(self, mol: Chem.Mol) -> Any:
-        return AllChem.GetMorganFingerprint(
-            mol, self.fp_radius, useCounts=True, useFeatures=True
-        )
+        return self.fp_generator.GetSparseCountFingerprint(mol)
 
     def calc_similarity(self, mol: Chem.Mol) -> float:
         result: float = DataStructs.TanimotoSimilarity(self.calc_fp(mol), self.targ_fp)

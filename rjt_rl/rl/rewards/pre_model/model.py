@@ -1,9 +1,8 @@
 import torch
 from torch_geometric.nn import MessagePassing
-from torch_geometric.utils import add_self_loops, degree, softmax
+from torch_geometric.utils import add_self_loops, degree, scatter, softmax
 from torch_geometric.nn import global_add_pool, global_mean_pool, global_max_pool, GlobalAttention, Set2Set
 import torch.nn.functional as F
-from torch_scatter import scatter_add
 from torch_geometric.nn.inits import glorot, zeros
 
 num_atom_type = 120 #including the extra mask tokens
@@ -76,7 +75,7 @@ class GCNConv(MessagePassing):
         edge_weight = torch.ones((edge_index.size(1), ), dtype=dtype,
                                      device=edge_index.device)
         row, col = edge_index
-        deg = scatter_add(edge_weight, row, dim=0, dim_size=num_nodes)
+        deg = scatter(edge_weight, row, dim=0, dim_size=num_nodes, reduce="sum")
         deg_inv_sqrt = deg.pow(-0.5)
         deg_inv_sqrt[deg_inv_sqrt == float('inf')] = 0
 
@@ -107,7 +106,7 @@ class GCNConv(MessagePassing):
 
 class GATConv(MessagePassing):
     def __init__(self, emb_dim, heads=2, negative_slope=0.2, aggr = "add"):
-        super(GATConv, self).__init__()
+        super(GATConv, self).__init__(node_dim=0)
 
         self.aggr = aggr
 
@@ -134,7 +133,7 @@ class GATConv(MessagePassing):
         edge_weight = torch.ones((edge_index.size(1), ), dtype=dtype,
                                      device=edge_index.device)
         row, col = edge_index
-        deg = scatter_add(edge_weight, row, dim=0, dim_size=num_nodes)
+        deg = scatter(edge_weight, row, dim=0, dim_size=num_nodes, reduce="sum")
         deg_inv_sqrt = deg.pow(-0.5)
         deg_inv_sqrt[deg_inv_sqrt == float('inf')] = 0
 
@@ -201,7 +200,7 @@ class GraphSAGEConv(MessagePassing):
         edge_weight = torch.ones((edge_index.size(1), ), dtype=dtype,
                                      device=edge_index.device)
         row, col = edge_index
-        deg = scatter_add(edge_weight, row, dim=0, dim_size=num_nodes)
+        deg = scatter(edge_weight, row, dim=0, dim_size=num_nodes, reduce="sum")
         deg_inv_sqrt = deg.pow(-0.5)
         deg_inv_sqrt[deg_inv_sqrt == float('inf')] = 0
 
@@ -383,7 +382,7 @@ class GNN_graphpred(torch.nn.Module):
 
     def from_pretrained(self, model_file):
         #self.gnn = GNN(self.num_layer, self.emb_dim, JK = self.JK, drop_ratio = self.drop_ratio)
-        self.gnn.load_state_dict(torch.load(model_file))
+        self.gnn.load_state_dict(torch.load(model_file, map_location="cpu", weights_only=True))
 
     def forward(self, *argv):
         if len(argv) == 4:

@@ -24,13 +24,19 @@ class MPNNReward0(BaseMolReward):
         # os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
         # cmd = set_cuda_visible_device(0)
         # os.environ["CUDA_VISIBLE_DEVICES"] = cmd
-        self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        self.device = self.reward_device(config)
         print(self.device,'self.device')
-        self.model1 = load_checkpoint(config.prop_model1, cuda=self.device)
-        self.model2 = load_checkpoint(config.prop_model2, cuda=self.device)
-        self.model3 = load_checkpoint(config.prop_model3, cuda=self.device)
-        self.scaler, features_scaler = load_scalers(config.prop_model1)
-        train_args = load_args(config.prop_model1)
+        self.model1 = load_checkpoint(
+            config.prop_model1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2 = load_checkpoint(
+            config.prop_model2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3 = load_checkpoint(
+            config.prop_model3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.scaler, features_scaler = load_scalers(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
+        train_args = load_args(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
         self.model1.eval()
         self.model2.eval()
         self.model3.eval()
@@ -99,13 +105,19 @@ class MPNNReward(BaseMolReward):
         # os.environ["CUDA_VISIBLE_DEVICES"] = cmd
         self.config = config
         # self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
-        self.device = "cuda:1" if torch.cuda.is_available() else "cpu"
+        self.device = self.reward_device(config)
         print(self.device,'self.device')
-        self.model1 = load_checkpoint(config.prop_model1, cuda=self.device)
-        self.model2 = load_checkpoint(config.prop_model2, cuda=self.device)
-        self.model3 = load_checkpoint(config.prop_model3, cuda=self.device)
-        self.scaler, features_scaler = load_scalers(config.prop_model1)
-        train_args = load_args(config.prop_model1)
+        self.model1 = load_checkpoint(
+            config.prop_model1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2 = load_checkpoint(
+            config.prop_model2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3 = load_checkpoint(
+            config.prop_model3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.scaler, features_scaler = load_scalers(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
+        train_args = load_args(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
         self.model1.eval()
         self.model2.eval()
         self.model3.eval()
@@ -205,13 +217,19 @@ class MPNNReward_ale_epi(BaseMolReward):
         # cmd = set_cuda_visible_device(0)
         # os.environ["CUDA_VISIBLE_DEVICES"] = cmd
         self.config = config
-        self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        self.device = self.reward_device(config)
         print(self.device,'self.device')
-        self.model1 = load_checkpoint(config.prop_model1, cuda=self.device)
-        self.model2 = load_checkpoint(config.prop_model2, cuda=self.device)
-        self.model3 = load_checkpoint(config.prop_model3, cuda=self.device)
-        self.scaler, features_scaler = load_scalers(config.prop_model1)
-        train_args = load_args(config.prop_model1)
+        self.model1 = load_checkpoint(
+            config.prop_model1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2 = load_checkpoint(
+            config.prop_model2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3 = load_checkpoint(
+            config.prop_model3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.scaler, features_scaler = load_scalers(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
+        train_args = load_args(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
         self.model1.eval()
         self.model2.eval()
         self.model3.eval()
@@ -313,20 +331,32 @@ class MPNNReward_ale_epi_2(BaseMolReward):
         # cmd = set_cuda_visible_device(0)
         # os.environ["CUDA_VISIBLE_DEVICES"] = cmd
         self.config = config
-        self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        self.device = self.reward_device(config)
         print(self.device,'self.device')
-        self.model1 = load_checkpoint(config.prop_model1, cuda=self.device)
-        self.model2 = load_checkpoint(config.prop_model2, cuda=self.device)
-        self.model3 = load_checkpoint(config.prop_model3, cuda=self.device)
-        self.model1_1 = load_checkpoint(config.prop_model1_1, cuda=self.device)
-        self.model2_1 = load_checkpoint(config.prop_model2_1, cuda=self.device)
-        self.model3_1 = load_checkpoint(config.prop_model3_1, cuda=self.device)
-        self.scaler, features_scaler = load_scalers(config.prop_model1)
-        self.scaler_1, features_scaler_1 = load_scalers(config.prop_model1_1)
-        train_args = load_args(config.prop_model1)
+        self.model1 = load_checkpoint(
+            config.prop_model1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2 = load_checkpoint(
+            config.prop_model2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3 = load_checkpoint(
+            config.prop_model3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model1_1 = load_checkpoint(
+            config.prop_model1_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2_1 = load_checkpoint(
+            config.prop_model2_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3_1 = load_checkpoint(
+            config.prop_model3_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.scaler, features_scaler = load_scalers(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
+        self.scaler_1, features_scaler_1 = load_scalers(config.prop_model1_1, trusted_legacy=config.trusted_legacy_checkpoint)
+        train_args = load_args(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
         
         self.autoencoder = AutoEncoder(200).to(self.device)
-        save_model = "/home/xinxinniu/2025_Mol_Prompt/RJT-RL-master/rjt_rl/rl/rewards/TADFVAE/trained_model/TADF_self_check.pt"
+        save_model = self.tadf_checkpoint(config)
         self.trainer = AETrainer(
             self.autoencoder,
             None,
@@ -340,7 +370,7 @@ class MPNNReward_ale_epi_2(BaseMolReward):
             device=self.device,
             lr_decay=1.0,
         )
-        self.trainer.ae_net.load_state_dict(torch.load(save_model, weights_only=True))
+        self.trainer.ae_net.load_state_dict(torch.load(save_model, map_location="cpu", weights_only=True))
         self.trainer.ae_net.eval()
 
         self.model1.eval()
@@ -377,7 +407,7 @@ class MPNNReward_ale_epi_2(BaseMolReward):
         data = make_npz_file(smiles)
         try:
             _, unlabel_xs, _,_ = get_dataset_dataloader(
-                data, batch_size=1, num_workers=1
+                data, batch_size=1, num_workers=0
             )
             unlab = score(self.trainer, unlabel_xs, self.device).cpu().detach().numpy().reshape(-1)
         except:
@@ -497,20 +527,32 @@ class MPNNReward_small_est(BaseMolReward):
         # cmd = set_cuda_visible_device(0)
         # os.environ["CUDA_VISIBLE_DEVICES"] = cmd
         self.config = config
-        self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        self.device = self.reward_device(config)
         print(self.device,'self.device')
-        self.model1 = load_checkpoint(config.prop_model1, cuda=self.device)
-        self.model2 = load_checkpoint(config.prop_model2, cuda=self.device)
-        self.model3 = load_checkpoint(config.prop_model3, cuda=self.device)
-        self.model1_1 = load_checkpoint(config.prop_model1_1, cuda=self.device)
-        self.model2_1 = load_checkpoint(config.prop_model2_1, cuda=self.device)
-        self.model3_1 = load_checkpoint(config.prop_model3_1, cuda=self.device)
-        self.scaler, features_scaler = load_scalers(config.prop_model1)
-        self.scaler_1, features_scaler_1 = load_scalers(config.prop_model1_1)
-        train_args = load_args(config.prop_model1)
+        self.model1 = load_checkpoint(
+            config.prop_model1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2 = load_checkpoint(
+            config.prop_model2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3 = load_checkpoint(
+            config.prop_model3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model1_1 = load_checkpoint(
+            config.prop_model1_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2_1 = load_checkpoint(
+            config.prop_model2_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3_1 = load_checkpoint(
+            config.prop_model3_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.scaler, features_scaler = load_scalers(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
+        self.scaler_1, features_scaler_1 = load_scalers(config.prop_model1_1, trusted_legacy=config.trusted_legacy_checkpoint)
+        train_args = load_args(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
         
         self.autoencoder = AutoEncoder(200).to(self.device)
-        save_model = "/home/xinxinniu/2025_Mol_Prompt/RJT-RL-master/rjt_rl/rl/rewards/TADFVAE/trained_model/TADF_self_check.pt"
+        save_model = self.tadf_checkpoint(config)
         self.trainer = AETrainer(
             self.autoencoder,
             None,
@@ -524,7 +566,7 @@ class MPNNReward_small_est(BaseMolReward):
             device=self.device,
             lr_decay=1.0,
         )
-        self.trainer.ae_net.load_state_dict(torch.load(save_model, weights_only=True))
+        self.trainer.ae_net.load_state_dict(torch.load(save_model, map_location="cpu", weights_only=True))
         self.trainer.ae_net.eval()
 
         self.model1.eval()
@@ -561,7 +603,7 @@ class MPNNReward_small_est(BaseMolReward):
         data = make_npz_file(smiles)
         try:
             _, unlabel_xs, _,_ = get_dataset_dataloader(
-                data, batch_size=1, num_workers=1
+                data, batch_size=1, num_workers=0
             )
             unlab = score(self.trainer, unlabel_xs, self.device).cpu().detach().numpy().reshape(-1)
         except:
@@ -691,25 +733,49 @@ class MPNNReward_T2(BaseMolReward):
         # cmd = set_cuda_visible_device(0)
         # os.environ["CUDA_VISIBLE_DEVICES"] = cmd
         self.config = config
-        self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        self.device = self.reward_device(config)
         print(self.device,'self.device')
-        self.model1 = load_checkpoint(config.prop_model1, cuda=self.device)
-        self.model2 = load_checkpoint(config.prop_model2, cuda=self.device)
-        self.model3 = load_checkpoint(config.prop_model3, cuda=self.device)
-        self.model1_1 = load_checkpoint(config.prop_model1_1, cuda=self.device)
-        self.model2_1 = load_checkpoint(config.prop_model2_1, cuda=self.device)
-        self.model3_1 = load_checkpoint(config.prop_model3_1, cuda=self.device)
-        self.model1_2 = load_checkpoint(config.prop_model1_2, cuda=self.device)
-        self.model2_2 = load_checkpoint(config.prop_model2_2, cuda=self.device)
-        self.model3_2 = load_checkpoint(config.prop_model3_2, cuda=self.device)
-        self.model1_3 = load_checkpoint(config.prop_model1_3, cuda=self.device)
-        self.model2_3 = load_checkpoint(config.prop_model2_3, cuda=self.device)
-        self.model3_3 = load_checkpoint(config.prop_model3_3, cuda=self.device)
+        self.model1 = load_checkpoint(
+            config.prop_model1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2 = load_checkpoint(
+            config.prop_model2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3 = load_checkpoint(
+            config.prop_model3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model1_1 = load_checkpoint(
+            config.prop_model1_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2_1 = load_checkpoint(
+            config.prop_model2_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3_1 = load_checkpoint(
+            config.prop_model3_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model1_2 = load_checkpoint(
+            config.prop_model1_2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2_2 = load_checkpoint(
+            config.prop_model2_2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3_2 = load_checkpoint(
+            config.prop_model3_2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model1_3 = load_checkpoint(
+            config.prop_model1_3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2_3 = load_checkpoint(
+            config.prop_model2_3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3_3 = load_checkpoint(
+            config.prop_model3_3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
 
-        self.scaler, features_scaler = load_scalers(config.prop_model1)
-        self.scaler_1, features_scaler_1 = load_scalers(config.prop_model1_1)
-        self.scaler_2, features_scaler_2 = load_scalers(config.prop_model1_2)
-        self.scaler_3, features_scaler_3 = load_scalers(config.prop_model1_3)
+        self.scaler, features_scaler = load_scalers(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
+        self.scaler_1, features_scaler_1 = load_scalers(config.prop_model1_1, trusted_legacy=config.trusted_legacy_checkpoint)
+        self.scaler_2, features_scaler_2 = load_scalers(config.prop_model1_2, trusted_legacy=config.trusted_legacy_checkpoint)
+        self.scaler_3, features_scaler_3 = load_scalers(config.prop_model1_3, trusted_legacy=config.trusted_legacy_checkpoint)
         
         self.model1.eval()
         self.model2.eval()
@@ -877,25 +943,49 @@ class MPNNReward_T2_noopt(BaseMolReward):
         # cmd = set_cuda_visible_device(0)
         # os.environ["CUDA_VISIBLE_DEVICES"] = cmd
         self.config = config
-        self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        self.device = self.reward_device(config)
         print(self.device,'self.device')
-        self.model1 = load_checkpoint(config.prop_model1, cuda=self.device)
-        self.model2 = load_checkpoint(config.prop_model2, cuda=self.device)
-        self.model3 = load_checkpoint(config.prop_model3, cuda=self.device)
-        self.model1_1 = load_checkpoint(config.prop_model1_1, cuda=self.device)
-        self.model2_1 = load_checkpoint(config.prop_model2_1, cuda=self.device)
-        self.model3_1 = load_checkpoint(config.prop_model3_1, cuda=self.device)
-        self.model1_2 = load_checkpoint(config.prop_model1_2, cuda=self.device)
-        self.model2_2 = load_checkpoint(config.prop_model2_2, cuda=self.device)
-        self.model3_2 = load_checkpoint(config.prop_model3_2, cuda=self.device)
-        self.model1_3 = load_checkpoint(config.prop_model1_3, cuda=self.device)
-        self.model2_3 = load_checkpoint(config.prop_model2_3, cuda=self.device)
-        self.model3_3 = load_checkpoint(config.prop_model3_3, cuda=self.device)
+        self.model1 = load_checkpoint(
+            config.prop_model1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2 = load_checkpoint(
+            config.prop_model2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3 = load_checkpoint(
+            config.prop_model3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model1_1 = load_checkpoint(
+            config.prop_model1_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2_1 = load_checkpoint(
+            config.prop_model2_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3_1 = load_checkpoint(
+            config.prop_model3_1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model1_2 = load_checkpoint(
+            config.prop_model1_2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2_2 = load_checkpoint(
+            config.prop_model2_2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3_2 = load_checkpoint(
+            config.prop_model3_2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model1_3 = load_checkpoint(
+            config.prop_model1_3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model2_3 = load_checkpoint(
+            config.prop_model2_3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
+        self.model3_3 = load_checkpoint(
+            config.prop_model3_3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        )
 
-        self.scaler, features_scaler = load_scalers(config.prop_model1)
-        self.scaler_1, features_scaler_1 = load_scalers(config.prop_model1_1)
-        self.scaler_2, features_scaler_2 = load_scalers(config.prop_model1_2)
-        self.scaler_3, features_scaler_3 = load_scalers(config.prop_model1_3)
+        self.scaler, features_scaler = load_scalers(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
+        self.scaler_1, features_scaler_1 = load_scalers(config.prop_model1_1, trusted_legacy=config.trusted_legacy_checkpoint)
+        self.scaler_2, features_scaler_2 = load_scalers(config.prop_model1_2, trusted_legacy=config.trusted_legacy_checkpoint)
+        self.scaler_3, features_scaler_3 = load_scalers(config.prop_model1_3, trusted_legacy=config.trusted_legacy_checkpoint)
         
         self.model1.eval()
         self.model2.eval()

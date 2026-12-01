@@ -22,6 +22,7 @@ from rjt_rl.rl.datasets.expert_dataset_collator import (
 from rjt_rl.rl.envs.mol_env_base import MolEnvBase
 # from rjt_rl.rl.models.reverse_RL_reward_net import RewardNetRNN, RewardNetRNNConfig 
 from rjt_rl.utils.config_wrapper import obj_from_config
+from rjt_rl.utils.device import resolve_device
 
 from .snapshot import SnapshotHook, load_snap_file
 from .utils import setup_random_seed
@@ -119,6 +120,9 @@ class PPOTrainerConfig:
     learning_rate: float = 1e-3
     final_learning_rate: float = 0.0
 
+    apply_learning_rate_schedule: bool = False
+    trusted_legacy_snapshot: bool = False
+
     snap_freq: Optional[int] = None
     snap_file_name: str = "last_snap.pt"
     resume: Optional[str] = None
@@ -137,7 +141,7 @@ class PPOTrainerConfig:
     use_moltree_dataset: bool = False
     use_depth_first: bool = False
 
-    dataset: Any = MISSING
+    dataset: Optional[Any] = None
 
     agent: RJTPPOConfig = MISSING
 
@@ -195,15 +199,11 @@ class PPOTrainer:
         model = self.create_model(vocab, sample_env)
         del sample_env
 
-        if self.device_id is None or self.device_id < 0:
-            device_s = "cpu"
-        else:
-            device_s = f"cuda:{self.device_id}"
-        device = torch.device(device_s)
+        device = resolve_device(self.device_id)
 
         if self.pretrained_model is not None:
             logger.info(f"Load pretrained model from: {self.pretrained_model}")
-            state = torch.load(self.pretrained_model, map_location=device)  # type: ignore
+            state = torch.load(self.pretrained_model, map_location="cpu", weights_only=True)  # type: ignore
             logger.debug(state.keys())
             if "models" in state:
                 logger.info(state["models"]["main"].keys())
@@ -262,11 +262,9 @@ class PPOTrainer:
             torch.autograd.set_detect_anomaly(True)
 
         agent, vocab = self.setup_ppo_agent()
-        expert_loader = self.expert_dataset_loader(vocab)
-        expert_iter = iter(expert_loader)
-
         def lr_setter(env: MolEnvBase, agent: RJTPPO, value: float) -> None:
-            agent.optimizer.alpha = value
+            for group in agent.optimizer.param_groups:
+                group["lr"] = value
 
         def agent_step_hook(env: MolEnvBase, agent: RJTPPO, t: int) -> None:
             agent.current_step = t
@@ -289,15 +287,17 @@ class PPOTrainer:
         #         logger.info(f"IRL update at step {t}: loss = {irl_loss}")
 
         step_hooks = [
-            experiments.LinearInterpolationHook(
-                self.steps, self.lr, self.final_lr, lr_setter
-            ),
             SnapshotHook(
                 freq=self.snap_freq, file_name=self.snap_file_name, out_dir=self.outdir
             ),
             agent_step_hook,
             # irl_update_hook,
         ]
+
+        if self.config.apply_learning_rate_schedule:
+            step_hooks.insert(0, experiments.LinearInterpolationHook(
+                self.steps, self.lr, self.final_lr, lr_setter
+            ))
 
         if self.num_envs != 1:
             raise RuntimeError("num_envs != 1 not supported")
@@ -312,7 +312,9 @@ class PPOTrainer:
         if self.resume is not None:
             load_path = Path(self.resume)
             if load_path.exists():
-                step_offset = load_snap_file(env, agent, self.resume)
+                step_offset = load_snap_file(
+                    env, agent, self.resume, trusted_legacy=self.config.trusted_legacy_snapshot
+                )
             else:
                 logger.info(f"resume file {self.resume} not found --> ignored")
         logger.info(f"starting from step: {step_offset}")
@@ -334,6 +336,8 @@ class PPOTrainer:
 
     def expert_dataset_loader(self, vocab: Vocab) -> torch.utils.data.DataLoader:
         dataset_config = self.config.dataset
+        if dataset_config is None:
+            raise ValueError("trainer.dataset is required when expert imitation is enabled")
         expert_ds, _ = obj_from_config(get_dataset_class, dataset_config)
 
         shuffle = self.config.dataloader_shuffle

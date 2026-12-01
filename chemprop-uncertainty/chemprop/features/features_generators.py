@@ -2,7 +2,7 @@ from typing import Callable, List, Union
 
 import numpy as np
 from rdkit import Chem, DataStructs
-from rdkit.Chem import AllChem
+from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
 
 
 Molecule = Union[str, Chem.Mol]
@@ -62,7 +62,7 @@ def morgan_binary_features_generator(mol: Molecule,
     :return: A 1-D numpy array containing the binary Morgan fingerprint.
     """
     mol = Chem.MolFromSmiles(mol) if type(mol) == str else mol
-    features_vec = AllChem.GetMorganFingerprintAsBitVect(mol, radius, nBits=num_bits)
+    features_vec = GetMorganGenerator(radius=radius, fpSize=num_bits).GetFingerprint(mol)
     features = np.zeros((1,))
     DataStructs.ConvertToNumpyArray(features_vec, features)
 
@@ -82,7 +82,7 @@ def morgan_counts_features_generator(mol: Molecule,
     :return: A 1D numpy array containing the counts-based Morgan fingerprint.
     """
     mol = Chem.MolFromSmiles(mol) if type(mol) == str else mol
-    features_vec = AllChem.GetHashedMorganFingerprint(mol, radius, nBits=num_bits)
+    features_vec = GetMorganGenerator(radius=radius, fpSize=num_bits).GetCountFingerprint(mol)
     features = np.zeros((1,))
     DataStructs.ConvertToNumpyArray(features_vec, features)
 

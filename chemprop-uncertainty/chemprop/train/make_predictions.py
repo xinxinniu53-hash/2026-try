@@ -20,12 +20,13 @@ def make_predictions(args: Namespace, smiles: List[str] = None) -> List[Optional
     :param smiles: Smiles to make predictions on.
     :return: A list of lists of target predictions.
     """
-    if args.gpu is not None:
-        torch.cuda.set_device(args.gpu)
+    device = torch.device(
+        "cpu" if not args.cuda else "cuda" if args.gpu is None else f"cuda:{args.gpu}"
+    )
 
     print('Loading training args')
-    scaler, features_scaler = load_scalers(args.checkpoint_paths[0])
-    train_args = load_args(args.checkpoint_paths[0])
+    scaler, features_scaler = load_scalers(args.checkpoint_paths[0], trusted_legacy=args.trusted_legacy_checkpoint)
+    train_args = load_args(args.checkpoint_paths[0], trusted_legacy=args.trusted_legacy_checkpoint)
 
     # Update args with training arguments
     for key, value in vars(train_args).items():
@@ -71,7 +72,7 @@ def make_predictions(args: Namespace, smiles: List[str] = None) -> List[Optional
     print(f'Predicting with an ensemble of {len(args.checkpoint_paths)} models')
     for index, checkpoint_path in enumerate(tqdm(args.checkpoint_paths, total=len(args.checkpoint_paths))):
         # Load model
-        model = load_checkpoint(checkpoint_path, cuda=args.cuda)
+        model = load_checkpoint(checkpoint_path, device=device, trusted_legacy=args.trusted_legacy_checkpoint)
         model_preds, ale_uncs, epi_uncs = predict(
             model=model,
             data=test_data,

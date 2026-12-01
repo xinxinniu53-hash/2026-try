@@ -6,6 +6,7 @@ from argparse import Namespace
 
 from sklearn.metrics import auc, mean_absolute_error, mean_squared_error, precision_recall_curve, r2_score,\
     roc_auc_score, accuracy_score, log_loss
+import numpy as np
 import torch
 import torch.nn as nn
 from torch.optim import Adam, Optimizer
@@ -47,46 +48,63 @@ def save_checkpoint(path: str,
     :param path: Path where checkpoint will be saved.
     """
     state = {
-        'args': args,
+        'args': {k: v for k, v in vars(args).items() if k != 'reg_acc'} if args is not None else None,
         'state_dict': model.state_dict(),
         'data_scaler': {
-            'means': scaler.means,
-            'stds': scaler.stds
+            'means': np.asarray(scaler.means).tolist(),
+            'stds': np.asarray(scaler.stds).tolist()
         } if scaler is not None else None,
         'features_scaler': {
-            'means': features_scaler.means,
-            'stds': features_scaler.stds
+            'means': np.asarray(features_scaler.means).tolist(),
+            'stds': np.asarray(features_scaler.stds).tolist()
         } if features_scaler is not None else None
     }
     torch.save(state, path)
 
 
+def _load_checkpoint_state(path, trusted_legacy=False):
+    with torch.serialization.safe_globals([Namespace]):
+        return torch.load(path, map_location="cpu", weights_only=not trusted_legacy)
+
+
 def load_checkpoint(path: str,
                     current_args: Namespace = None,
                     cuda: bool = None,
-                    logger: logging.Logger = None) -> MoleculeModel:
+                    logger: logging.Logger = None,
+                    *, device=None, trusted_legacy=False) -> MoleculeModel:
     """
     Loads a model checkpoint.
 
     :param path: Path where checkpoint is saved.
     :param current_args: The current arguments. Replaces the arguments loaded from the checkpoint if provided.
-    :param cuda: Whether to move model to cuda.
+    :param cuda: Legacy CUDA preference, ignored when device is specified.
+    :param device: Explicit torch device.
+    :param trusted_legacy: Allow pickle for a verified legacy checkpoint.
     :param logger: A logger.
     :return: The loaded MoleculeModel.
     """
     debug = logger.debug if logger is not None else print
 
     # Load model and args
-    state = torch.load(path, map_location=lambda storage, loc: storage)
+    state = _load_checkpoint_state(path, trusted_legacy)
     args, loaded_state_dict = state['args'], state['state_dict']
+    if isinstance(args, dict):
+        args = Namespace(**args)
 
     if current_args is not None:
         args = current_args
 
-    args.cuda = cuda if cuda is not None else args.cuda
+    if device is None:
+        use_cuda = cuda if cuda is not None else args.cuda and torch.cuda.is_available()
+        device = torch.device("cuda" if use_cuda else "cpu")
+    device = torch.device(device)
+    args.cuda = device.type == "cuda"
 
-    # Build model
     model = build_model(args)
+    if current_args is None:
+        model.load_state_dict(loaded_state_dict)
+        return model.to(device)
+
     model_state_dict = model.state_dict()
 
     # Skip missing parameters and parameters of mismatched size
@@ -107,39 +125,36 @@ def load_checkpoint(path: str,
     model_state_dict.update(pretrained_state_dict)
     model.load_state_dict(model_state_dict)
 
-    if cuda:
-        debug('Moving model to cuda')
-        model = model.cuda()
-
-    return model
+    return model.to(device)
 
 
-def load_scalers(path: str) -> Tuple[StandardScaler, StandardScaler]:
+def load_scalers(path: str, *, trusted_legacy=False) -> Tuple[StandardScaler, StandardScaler]:
     """
     Loads the scalers a model was trained with.
 
     :param path: Path where model checkpoint is saved.
     :return: A tuple with the data scaler and the features scaler.
     """
-    state = torch.load(path, map_location=lambda storage, loc: storage)
+    state = _load_checkpoint_state(path, trusted_legacy)
 
-    scaler = StandardScaler(state['data_scaler']['means'],
-                            state['data_scaler']['stds']) if state['data_scaler'] is not None else None
-    features_scaler = StandardScaler(state['features_scaler']['means'],
-                                     state['features_scaler']['stds'],
+    scaler = StandardScaler(np.asarray(state['data_scaler']['means']),
+                            np.asarray(state['data_scaler']['stds'])) if state['data_scaler'] is not None else None
+    features_scaler = StandardScaler(np.asarray(state['features_scaler']['means']),
+                                     np.asarray(state['features_scaler']['stds']),
                                      replace_nan_token=0) if state['features_scaler'] is not None else None
 
     return scaler, features_scaler
 
 
-def load_args(path: str) -> Namespace:
+def load_args(path: str, *, trusted_legacy=False) -> Namespace:
     """
     Loads the arguments a model was trained with.
 
     :param path: Path where model checkpoint is saved.
     :return: The arguments Namespace that the model was trained with.
     """
-    return torch.load(path, map_location=lambda storage, loc: storage)['args']
+    args = _load_checkpoint_state(path, trusted_legacy)['args']
+    return Namespace(**args) if isinstance(args, dict) else args
 
 
 def load_task_names(path: str) -> List[str]:

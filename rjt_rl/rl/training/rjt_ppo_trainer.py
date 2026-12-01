@@ -6,7 +6,7 @@ from functools import partial
 from typing import Any, Optional
 
 import torch
-from omegaconf import MISSING
+from omegaconf import MISSING, OmegaConf
 
 from rjt_rl.rjt.vocab import Vocab, load_vocab
 from rjt_rl.rl.envs.rjt_mol_env import MolEnvBase, RJTMolEnv
@@ -43,7 +43,13 @@ class RJTPPOTrainer(PPOTrainer):
 
         # reward config
         logger.debug(f"config.reward: {config.reward}")
-        self.reward, _ = obj_from_config(get_reward_class, config.reward)
+        reward_config = config.reward
+        if reward_config is not None and reward_config.get("gpu") is None:
+            reward_class = get_reward_class(reward_config["class"])
+            schema = reward_class.get_config_class() if hasattr(reward_class, "get_config_class") else None
+            if schema is not None and "gpu" in OmegaConf.structured(schema):
+                reward_config = OmegaConf.merge(reward_config, {"gpu": self.device_id})
+        self.reward, _ = obj_from_config(get_reward_class, reward_config)
 
         # history config
         logger.info(f"config.history: {config.history}")
