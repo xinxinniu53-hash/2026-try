@@ -6,3 +6,9 @@ __pycache__/
 build/
 dist/
 results/
+
+# Reproducible COF source cache and bulk outputs
+/data/cof_fragment_pretraining/raw/
+/data/cof_fragment_pretraining/intermediate/
+/data/cof_fragment_pretraining/processed/
+/data/cof_fragment_pretraining/reports/

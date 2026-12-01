@@ -1,0 +1,216 @@
+{
+  "attempts": 350,
+  "descriptor_quantiles": {
+    "heavy_atom_count": {
+      "max": 159,
+      "median": 101,
+      "min": 20,
+      "p05": 45,
+      "p95": 153
+    },
+    "molecular_weight": {
+      "max": 2094.033,
+      "median": 1327.638,
+      "min": 271.83,
+      "p05": 596.595,
+      "p95": 2002.466
+    }
+  },
+  "distributions": {
+    "aromatic_rings": {
+      "1": 1,
+      "10": 19,
+      "11": 20,
+      "12": 32,
+      "13": 27,
+      "14": 25,
+      "15": 17,
+      "16": 16,
+      "17": 18,
+      "18": 18,
+      "19": 12,
+      "2": 5,
+      "20": 9,
+      "21": 8,
+      "22": 4,
+      "23": 1,
+      "24": 3,
+      "25": 2,
+      "26": 1,
+      "27": 1,
+      "29": 1,
+      "3": 5,
+      "33": 1,
+      "4": 5,
+      "5": 17,
+      "6": 6,
+      "7": 12,
+      "8": 18,
+      "9": 23
+    },
+    "building_blocks": {
+      "2": 48,
+      "3": 90,
+      "4": 97,
+      "5": 92
+    },
+    "cores": {
+      "01": 77,
+      "02": 60,
+      "03": 66,
+      "04": 59,
+      "05": 55,
+      "06": 12,
+      "07": 9,
+      "08": 12,
+      "09": 10,
+      "10": 17,
+      "11": 56,
+      "12": 51,
+      "13": 72,
+      "14": 63,
+      "15": 54,
+      "16": 72,
+      "17": 18,
+      "18": 11,
+      "19": 11,
+      "20": 10,
+      "21": 14,
+      "22": 6,
+      "23": 21,
+      "24": 63,
+      "25": 13,
+      "28": 66,
+      "29": 62,
+      "30": 64,
+      "31": 64,
+      "32": 46
+    },
+    "evidence": {
+      "hypothetical": 327
+    },
+    "formed_linkages": {
+      "1": 88,
+      "2": 104,
+      "3": 97,
+      "4": 38
+    },
+    "heavy_atom_bin_10": {
+      "100": 33,
+      "110": 43,
+      "120": 34,
+      "130": 11,
+      "140": 23,
+      "150": 28,
+      "20": 5,
+      "30": 6,
+      "40": 18,
+      "50": 17,
+      "60": 26,
+      "70": 25,
+      "80": 28,
+      "90": 30
+    },
+    "heteroatoms": {
+      "B": 822,
+      "F": 240,
+      "N": 2628,
+      "O": 3321,
+      "Si": 62
+    },
+    "linkage_families": {
+      "redd:Azine": 48,
+      "redd:BoronateEster": 48,
+      "redd:Boroxine": 46,
+      "redd:Hydrazone": 46,
+      "redd:Imide": 45,
+      "redd:Imine": 46,
+      "redd:Triazine": 48
+    },
+    "mw_bin_100_da": {
+      "1000": 22,
+      "1100": 24,
+      "1200": 19,
+      "1300": 29,
+      "1400": 28,
+      "1500": 31,
+      "1600": 25,
+      "1700": 10,
+      "1800": 18,
+      "1900": 16,
+      "200": 2,
+      "2000": 18,
+      "300": 3,
+      "400": 5,
+      "500": 7,
+      "600": 15,
+      "700": 20,
+      "800": 14,
+      "900": 21
+    },
+    "remaining_groups": {
+      "10": 12,
+      "11": 3,
+      "12": 3,
+      "2": 4,
+      "3": 19,
+      "4": 65,
+      "5": 52,
+      "6": 62,
+      "7": 51,
+      "8": 36,
+      "9": 20
+    },
+    "rl_status": {
+      "unrun": 327
+    },
+    "stages": {
+      "B": 48,
+      "C": 279
+    },
+    "terminal_roles": {
+      "Aldehyde": 528,
+      "BoronicAcid": 484,
+      "CarboxylicAnhydride": 103,
+      "Catechol": 109,
+      "Hydrazide": 127,
+      "Nitrile": 363,
+      "PrimaryAmine": 257
+    },
+    "topology": {
+      "branched": 74,
+      "linear": 159,
+      "multi-arm": 94
+    }
+  },
+  "duplicates": 2,
+  "mean_pairwise_tanimoto": 0.18877428756709339,
+  "meets_minimum": false,
+  "minimum": 100000,
+  "rejected": {
+    "Heavy atom count exceeds 160": 21
+  },
+  "rl_scope": {
+    "decomposition_failures": 0,
+    "exceed_model_limits": 0,
+    "fragments_with_unsupported_atoms": 0,
+    "fully_compatible": 0,
+    "tested": 0,
+    "unsupported_atoms": {},
+    "unsupported_functional_groups": 0,
+    "unsupported_ring_systems": 0
+  },
+  "sampled_tanimoto_pairs": 3270,
+  "scaffold_count": 325,
+  "scaffolds_seen_once": 323,
+  "selected": 327,
+  "tanimoto_pairwise_quantiles": {
+    "max": 0.8333333333333334,
+    "median": 0.14912280701754385,
+    "min": 0.012195121951219513,
+    "p05": 0.05263157894736842,
+    "p95": 0.4444444444444444
+  },
+  "target": 327,
+  "unique_pool": 327
+}

@@ -1,0 +1,10 @@
+{
+  "target_size": 120000,
+  "minimum_size": 100000,
+  "maximum_size": 150000,
+  "random_seed": 2026,
+  "fingerprint_radius": 2,
+  "fingerprint_bits": 2048,
+  "heavy_atom_limit": 160,
+  "attempt_limit": 1500000
+}
