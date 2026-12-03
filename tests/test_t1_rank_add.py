@@ -1,0 +1,231 @@
+import os
+from pathlib import Path
+import subprocess
+
+import numpy as np
+from omegaconf import OmegaConf
+import pandas as pd
+import pytest
+from rdkit import Chem
+import torch
+
+from chemprop.data import StandardScaler
+from rjt_rl.rl.envs.states import State
+from rjt_rl.rl.rewards import MPNN_reward
+from rjt_rl.rl.rewards.chemprop_fingerprint import ChempropFingerprint
+from rjt_rl.rl.rewards.rank_add import LATENT_DIM, RankAddCalibration, locate_file
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def write_latent(path, vectors):
+    pd.DataFrame(vectors, columns=[f"fp_{i}" for i in range(LATENT_DIM)]).to_csv(path, index=False)
+
+
+@pytest.fixture
+def references(tmp_path):
+    vectors = np.zeros((25, LATENT_DIM))
+    vectors[:, 0] = [0, 0, *range(1, 24)]
+    latent = tmp_path / "reference.csv"
+    write_latent(latent, vectors)
+    variance = tmp_path / "variance.csv"
+    pd.DataFrame({"SMILES": ["CC", "CC", "CO", "CCC"],
+                  "Ensemble_Variance": [1, 1, 3, 5]}).to_csv(variance, index=False, encoding="utf-8-sig")
+    return latent, variance, vectors
+
+
+def test_exact_distances_and_right_cdf(references):
+    latent, variance, vectors = references
+    calibration = RankAddCalibration(latent, variance)
+    pairwise = np.linalg.norm(vectors[:, None] - vectors[None, :], axis=-1)
+    np.fill_diagonal(pairwise, np.inf)
+    expected_loo = np.sort(np.sort(pairwise, axis=1)[:, :20].mean(axis=1))
+    np.testing.assert_allclose(calibration.distance_reference, expected_loo)
+    np.testing.assert_array_equal(calibration.variance_reference, [1, 1, 3, 5])
+    query = np.zeros(LATENT_DIM)
+    expected_distance = np.sort(np.linalg.norm(vectors - query, axis=1))[:20].mean()
+    result = calibration.score(query, 1)
+    assert result["KNN_Distance_K20"] == pytest.approx(expected_distance)
+    assert result["Distance_Rank"] == np.mean(expected_loo <= expected_distance)
+    assert result["Variance_Rank"] == 0.5
+    assert result["Rank_Add"] == (result["Distance_Rank"] + 0.5) / 2
+    assert calibration.percentile(calibration.variance_reference, 0) == 0
+    assert calibration.percentile(calibration.variance_reference, 5) == 1
+    assert calibration.percentile(calibration.variance_reference, 20) == 1
+    query[0] = 1000
+    assert calibration.score(query, 5)["Rank_Add_Rejected"] is True
+
+
+def test_invalid_calibration(references, tmp_path):
+    latent, variance, vectors = references
+    with pytest.raises(FileNotFoundError, match="not_present"):
+        locate_file(tmp_path / "not_present.csv", reference=True)
+    with pytest.raises(ValueError, match="knn_k"):
+        RankAddCalibration(latent, variance, k=len(vectors))
+    invalid = tmp_path / "invalid.csv"
+    pd.DataFrame({"Ensemble_Variance": [-1]}).to_csv(invalid, index=False)
+    with pytest.raises(ValueError, match="negative"):
+        RankAddCalibration(latent, invalid)
+    with pytest.raises(ValueError, match="columns"):
+        RankAddCalibration(variance, latent)
+    calibration = RankAddCalibration(latent, variance)
+    with pytest.raises(ValueError, match="300-dimensional"):
+        calibration.score([0], 1)
+
+
+def molecule(smiles):
+    state = State(valid=True)
+    state.mol = Chem.MolFromSmiles(smiles)
+    state.smiles = smiles
+    return state
+
+
+@pytest.fixture
+def reward_factory(monkeypatch):
+    class FixedPredictor(torch.nn.Module):
+        def __init__(self, value):
+            super().__init__()
+            self.register_buffer("mean", torch.tensor([[value]], dtype=torch.float32))
+
+        def forward(self, smiles):
+            return self.mean, torch.zeros_like(self.mean)
+
+    monkeypatch.setattr(MPNN_reward, "load_checkpoint",
+                        lambda path, device, **kw: FixedPredictor(float(path)).to(device))
+    monkeypatch.setattr(MPNN_reward, "load_scalers",
+                        lambda *a, **kw: (StandardScaler(np.array([5.]), np.array([2.])), None))
+
+    def build(**kwargs):
+        return MPNN_reward.MPNNReward0(MPNN_reward.MPNNReward0Config(
+            gpu=-1, prop_model1="0", prop_model2="1", prop_model3="2", **kwargs,
+        ))
+
+    return build
+
+
+def test_filter_off_preserves_original_reward(reward_factory):
+    for flags in ({}, {"rank_add_enabled": False, "rank_add_fingerprint_checkpoint": "absent.pt"}):
+        reward = reward_factory(**flags)
+        state = molecule("CC")
+        assert reward.calc_score(state) == pytest.approx(7)
+        assert state.score_dict == {"avg_preds": 7, "avg_ale_uncs": 4, "avg_epi_uncs": 8 / 3}
+
+
+def test_legacy_epi_precedes_ale(reward_factory):
+    reward = reward_factory(EPI=1.0, ALE=1.0)
+    reward.scaler.stds = np.array([8.0])
+    # The inverse-transformed ensemble variance is 42.67 and ALE is 64.
+    assert reward.calc_score(molecule("CC")) == pytest.approx(13)
+    reward.config.EPI = 0.0
+    assert reward.calc_score(molecule("CC")) == 0
+    reward.config.EPI = 1.0
+    reward.model3.mean.fill_(4)
+    assert reward.calc_score(molecule("CC")) == 0
+
+
+@pytest.mark.parametrize("use_final_reward", [False, True])
+def test_rank_threshold_in_step_and_final_reward(
+    references, reward_factory, monkeypatch, tmp_path, use_final_reward,
+):
+    latent, variance, _ = references
+
+    class FixedEncoder:
+        def __init__(self, *args):
+            self.calls = 0
+
+        def __call__(self, smiles):
+            self.calls += 1
+            # Outside the entire distance calibration distribution.
+            return np.full(LATENT_DIM, 1000.0)
+
+    fingerprint_path = tmp_path / "test.pt"
+    fingerprint_path.touch()
+    monkeypatch.setattr(MPNN_reward, "ChempropFingerprint", FixedEncoder)
+    pd.DataFrame({"Ensemble_Variance": [0, 0, 0, 0, 10]}).to_csv(variance, index=False)
+    reward = reward_factory(
+        rank_add_enabled=True, rank_add_latent_csv=str(latent), rank_add_variance_csv=str(variance),
+        rank_add_fingerprint_checkpoint=str(fingerprint_path), rank_add_chemprop_python="fixture",
+        use_final_reward=use_final_reward, valid_step_reward=0.4, reuse_step_score=True,
+    )
+    current_state = molecule("C")
+    current_state.score = 2
+    accepted = molecule("CC")
+    assert reward.calc_score(accepted) == pytest.approx(7)
+    assert accepted.score_dict["T1_Predictions"] == [5, 7, 9]
+    assert accepted.score_dict["T1_Ensemble_Variance"] == pytest.approx(8 / 3)
+    assert accepted.score_dict["Rank_Add"] == 0.9
+    assert accepted.score_dict["Rank_Add_Rejected"] is False
+    expected_step = 0.4 if use_final_reward else 5.4
+    assert reward.step_reward(current_state, accepted) == pytest.approx(expected_step)
+
+    # Set up an independent run of the same settings with a calibration
+    # entirely below the query variance. No ground-truth vectors are fitted
+    # from any generated molecules.
+    pd.DataFrame({"Ensemble_Variance": [0, 0, 0, 0, 0]}).to_csv(variance, index=False)
+    rejected_reward = reward_factory(
+        rank_add_enabled=True, rank_add_latent_csv=str(latent), rank_add_variance_csv=str(variance),
+        rank_add_fingerprint_checkpoint=str(fingerprint_path), rank_add_chemprop_python="fixture",
+        use_final_reward=use_final_reward, valid_step_reward=0.4, reuse_step_score=True,
+    )
+    variance.unlink()
+    latent.unlink()
+    for smiles in ("CCO", "CCN"):
+        rejected = molecule(smiles)
+        assert rejected_reward.step_reward(current_state, rejected) == 0
+        assert rejected.score_dict["Rank_Add"] == 1
+        assert rejected.score_dict["Rank_Add_Rejected"] is True
+        assert rejected_reward.final_reward(rejected) == 0
+    assert rejected_reward._fingerprint.calls == 2
+
+
+def test_yaml_reward_schema():
+    path = ROOT / "examples/RL/config_T1_rank_add.yaml"
+    config = OmegaConf.load(path).trainer.reward
+    config.pop("class")
+    schema = OmegaConf.merge(OmegaConf.structured(MPNN_reward.MPNNReward0Config), config)
+    assert schema.rank_add_enabled and schema.knn_k == 20
+
+
+@pytest.fixture(scope="module")
+def chemprop2_inputs(tmp_path_factory):
+    python = os.environ.get("T1_TEST_CHEMPROP_PYTHON")
+    if not python:
+        pytest.skip("Set T1_TEST_CHEMPROP_PYTHON to run the Chemprop 2 parity test")
+    directory = tmp_path_factory.mktemp("chemprop2")
+    model_path = directory / "model.pt"
+    source = """
+import sys
+import torch
+from chemprop import featurizers, models, nn
+torch.manual_seed(17)
+d_v, d_e = featurizers.SimpleMoleculeMolGraphFeaturizer().shape
+mp = nn.BondMessagePassing(d_v=d_v, d_e=d_e, d_h=64)
+model = models.MPNN(mp, nn.MeanAggregation(), nn.RegressionFFN(input_dim=64, hidden_dim=300))
+models.save_model(sys.argv[1], model)
+"""
+    subprocess.run([python, "-I", "-c", source, str(model_path)], check=True)
+    smiles = ["CCO", "O=Cc1ccccc1", "F/C=C/F"]
+    csv_path = directory / "molecules.csv"
+    pd.DataFrame({"SMILES": smiles}).to_csv(csv_path, index=False)
+    expected_path = directory / "fingerprints_0.csv"
+    subprocess.run([
+        str(Path(python).with_name("chemprop")), "fingerprint", "--test-path", str(csv_path),
+        "--model-path", str(model_path), "--smiles-columns", "SMILES", "--ffn-block-index", "-1",
+        "--accelerator", "cpu", "--devices", "1", "--batch-size", "64",
+        "--output", str(directory / "fingerprints.csv"),
+    ], check=True, cwd=directory)
+    return python, model_path, smiles, pd.read_csv(expected_path).to_numpy()
+
+
+@pytest.mark.parametrize("device", ["cpu", "cuda:0"])
+def test_worker_equals_fingerprint_cli(device, chemprop2_inputs):
+    if device.startswith("cuda") and not torch.cuda.is_available():
+        pytest.skip("CUDA unavailable")
+    python, checkpoint, smiles, expected = chemprop2_inputs
+    fingerprint = ChempropFingerprint(python, checkpoint, device)
+    try:
+        actual = [fingerprint(smile) for smile in smiles]
+        assert np.asarray(actual).shape == (3, LATENT_DIM)
+        np.testing.assert_allclose(actual, expected, atol=2e-6, rtol=1e-5)
+    finally:
+        fingerprint.close()

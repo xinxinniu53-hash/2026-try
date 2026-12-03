@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import networkx as nx
 from rdkit import Chem
 from rdkit.DataStructs import TanimotoSimilarity
 from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
 from rjt_rl.rl.envs.states import State
-from .base_mol_reward import BaseMolReward
+from .base_mol_reward import BaseMolReward, BaseMolRewardConfig
+from .chemprop_fingerprint import ChempropFingerprint
+from .rank_add import RankAddCalibration, T1_REFERENCE_DIR, locate_file
 from argparse import Namespace
 import csv
 from typing import List, Optional
@@ -16,84 +20,122 @@ from tqdm import tqdm
 
 from chemprop.utils import load_checkpoint, load_scalers,load_args
 
+T1_FINGERPRINT_CHECKPOINT = (
+    "/data/Niuxinxin/chemprop-train/Ensemble-Model/"
+    "reduction_potential_T1 (eV)_default_GPU0_ep100_20261120_115730/model/model_0/best.pt"
+)
+
+
+@dataclass
+class MPNNReward0Config(BaseMolRewardConfig):
+    knn_k: int = 20
+    # Unspecified preserves existing SA/TPSA runs without a T1 checkpoint.
+    rank_add_enabled: Optional[bool] = None
+    rank_add_latent_csv: str = str(T1_REFERENCE_DIR / "reduction_input_T1_latent_0.csv")
+    rank_add_variance_csv: str = str(T1_REFERENCE_DIR / "T1_Distance_vs_Variance.csv")
+    rank_add_fingerprint_checkpoint: Optional[str] = None
+    rank_add_chemprop_python: Optional[str] = None
+
+
 class MPNNReward0(BaseMolReward):
-    "value"
-    def __init__(self, config):
+    _rank_add: Optional[RankAddCalibration] = None
+
+    @staticmethod
+    def get_config_class() -> type[MPNNReward0Config]:
+        return MPNNReward0Config
+
+    def __init__(self, config: MPNNReward0Config):
         super().__init__(config)
         self.config = config
-        # os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
-        # cmd = set_cuda_visible_device(0)
-        # os.environ["CUDA_VISIBLE_DEVICES"] = cmd
         self.device = self.reward_device(config)
-        print(self.device,'self.device')
-        self.model1 = load_checkpoint(
-            config.prop_model1, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        enabled = getattr(config, "rank_add_enabled", None)
+        if enabled is None:
+            enabled = bool(getattr(config, "rank_add_fingerprint_checkpoint", None))
+
+        if enabled:
+            latent_path = locate_file(config.rank_add_latent_csv, reference=True)
+            variance_path = locate_file(config.rank_add_variance_csv, reference=True)
+            fingerprint_checkpoint = locate_file(
+                config.rank_add_fingerprint_checkpoint or T1_FINGERPRINT_CHECKPOINT
+            )
+            if not config.rank_add_chemprop_python:
+                raise ValueError("Set rank_add_chemprop_python to the Chemprop 2 environment's Python")
+            self._rank_add = RankAddCalibration(latent_path, variance_path, config.knn_k)
+
+        paths = (config.prop_model1, config.prop_model2, config.prop_model3)
+        self.model1, self.model2, self.model3 = (
+            load_checkpoint(path, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint)
+            for path in paths
         )
-        self.model2 = load_checkpoint(
-            config.prop_model2, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
+        self.scaler, _ = load_scalers(
+            config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint
         )
-        self.model3 = load_checkpoint(
-            config.prop_model3, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint
-        )
-        self.scaler, features_scaler = load_scalers(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
-        train_args = load_args(config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint)
         self.model1.eval()
         self.model2.eval()
         self.model3.eval()
+        if enabled:
+            self._fingerprint = ChempropFingerprint(
+                config.rank_add_chemprop_python, fingerprint_checkpoint, self.device
+            )
 
     def calc_score(self, state: State) -> float:
-        mol = state.mol    
-        smiles = [Chem.MolToSmiles(mol)] #'c1ccc(-c2nc(-c3ccccc3)nc(-c3ccc(-n4c5ccccc5c5c4c4ccccc4n5-c4ccccc4)cc3)n2)cc1'
-        # if 'FORMAT' in self.save_model:
-        #     data = mol_to_graph_data_obj_simple(mol)
-        # elif 'Cho' in self.save_model:
-        #     data = mol_to_graph_data_obj_simple_2(mol=mol,sol=Chem.MolFromSmiles('ClCCl'))
-        # else:
-        #     raise ValueError(f"penalized_logp_reward.py Unsupported save_model type: {self.save_model}")
-        # data = data.to(self.device)
+        smiles = Chem.MolToSmiles(state.mol)
+        predictions, aleatoric = [], []
         with torch.no_grad():
-            pred1,logvar1 = self.model1(smiles)
-            pred2,logvar2 = self.model2(smiles)
-            pred3,logvar3 = self.model3(smiles)
-            pred1,pred2,pred3= pred1.detach().cpu().numpy(),pred2.detach().cpu().numpy(),pred3.detach().cpu().numpy()
-            logvar1 = torch.exp(logvar1)
-            logvar2 = torch.exp(logvar2)
-            logvar3 = torch.exp(logvar3)
-            logvar1,logvar2,logvar3= logvar1.detach().cpu().numpy(),logvar2.detach().cpu().numpy(),logvar3.detach().cpu().numpy()
-            pred1 = self.scaler.inverse_transform(pred1).tolist()
-            pred2 = self.scaler.inverse_transform(pred2).tolist()
-            pred3 = self.scaler.inverse_transform(pred3).tolist()
-            logvar1 = self.scaler.inverse_transform_variance(logvar1)
-            logvar2 = self.scaler.inverse_transform_variance(logvar2)
-            logvar3 = self.scaler.inverse_transform_variance(logvar3)
+            for model in (self.model1, self.model2, self.model3):
+                prediction, logvar = model([smiles])
+                predictions.append(np.asarray(self.scaler.inverse_transform(prediction.cpu().numpy()), dtype=float))
+                aleatoric.append(np.asarray(
+                    self.scaler.inverse_transform_variance(logvar.exp().cpu().numpy()), dtype=float
+                ))
 
-            all_preds = np.zeros((1,1,3))
-            all_preds[:, :, 0] = pred1
-            all_preds[:, :, 1] = pred2
-            all_preds[:, :, 2] = pred3
+        pred1, pred2, pred3 = predictions
+        ale1, ale2, ale3 = aleatoric
+        avg_preds = float(((pred1 + pred2 + pred3) / 3)[0, 0])
+        avg_ale_uncs = float(((ale1 + ale2 + ale3) / 3)[0, 0])
+        avg_epi_uncs = float(np.var(np.stack(predictions, axis=0), axis=0, ddof=0)[0, 0])
 
-            avg_preds = (np.array(pred1) + np.array(pred2) + np.array(pred3)) / 3
-            avg_ale_uncs = (np.array(logvar1) + np.array(logvar2) + np.array(logvar3)) / 3
-            avg_epi_uncs = np.var(all_preds, axis=2)
+        state.score_dict = {
+            "avg_preds": avg_preds,
+            "avg_ale_uncs": avg_ale_uncs,
+            "avg_epi_uncs": avg_epi_uncs,
+        }
+        if self._rank_add is not None:
+            state.score_dict.update({
+                "T1_Ensemble_Variance": avg_epi_uncs,
+                "T1_Predictions": [float(p[0, 0]) for p in predictions],
+            })
+            state.score_dict.update(self._rank_add.score(self._fingerprint(smiles), avg_epi_uncs))
+            if state.score_dict["Rank_Add_Rejected"]:
+                return 0.0
 
-            # avg_preds,avg_ale_uncs,avg_epi_uncs= avg_preds.detach().cpu().numpy(),avg_ale_uncs.detach().cpu().numpy(),avg_epi_uncs.detach().cpu().numpy()
-            # print(avg_preds,'pre2')
-            state.score_dict = {"avg_preds":avg_preds[0][0],"avg_ale_uncs":avg_ale_uncs[0][0],"avg_epi_uncs":avg_epi_uncs[0][0],}
-        if self.config.EPI>0:
-            # if avg_epi_uncs[0][0]>0.5: #sa
-            if avg_epi_uncs[0][0]>50:  #TPSA
-                return 0
-            else:
-                return avg_preds[0][0] #EPI_value
-        elif self.config.ALE>0:
-            # if avg_ale_uncs[0][0]>0.5: #sa
-            if avg_ale_uncs[0][0]>50: #TPSA
-                return 0
-            else:
-                return avg_preds[0][0] #ALE_value
-        else:
-            return avg_preds[0][0] #随机
-        
+        if self.config.EPI > 0:
+            return 0.0 if avg_epi_uncs > 50 else avg_preds
+        if self.config.ALE > 0:
+            return 0.0 if avg_ale_uncs > 50 else avg_preds
+        return avg_preds
+
+    def step_reward(self, current_state: State, next_state: Optional[State]) -> float:
+        if self._rank_add is None or next_state is None or not next_state.valid:
+            return super().step_reward(current_state, next_state)
+        if self.use_final_reward:
+            # The base terminal-only mode normally leaves intermediate states
+            # unscored. Evaluate their risk before issuing a valid-step reward.
+            next_state.score = self.calc_score(next_state)
+            if next_state.score_dict["Rank_Add_Rejected"]:
+                return 0.0
+            return super().step_reward(current_state, next_state)
+
+        reward = super().step_reward(current_state, next_state)
+        return 0.0 if next_state.score_dict["Rank_Add_Rejected"] else reward
+
+    def final_reward(self, state: State) -> float:
+        if self._rank_add is not None and state.score_dict.get("Rank_Add_Rejected"):
+            # A transition already rejected by the risk gate stays zero at
+            # termination, including when a legacy predictor is stochastic.
+            assert state.smiles is not None
+            return self.calc_dup_penalty(state.smiles, score=0.0)
+        return super().final_reward(state)
 
 
 class MPNNReward(BaseMolReward):
