@@ -100,6 +100,7 @@ def build_predictor(checkpoint_paths, fingerprint_checkpoint, device_name):
         return {
             "predictions": predictions,
             "aleatoric_variances": aleatoric_variances,
+            "aleatoric_available": all(isinstance(model.predictor, MveFFN) for model in models),
             "fingerprint": fingerprint[0].cpu().tolist(),
         }
 
