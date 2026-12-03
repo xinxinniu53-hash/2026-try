@@ -1,8 +1,8 @@
-"""Chemprop 2.3.1 inference worker for the three T1 MVE checkpoints.
+"""Chemprop 2.3.1 inference worker for three T1 regression checkpoints.
 
-This process is deliberately isolated from the repository's legacy Chemprop package.
-It returns predictions and aleatoric variances in the original target units because
-Chemprop 2 checkpoints carry their own output transform.
+Supports RegressionFFN and MveFFN. Plain regression models do not estimate
+aleatoric uncertainty; their variance is reported as zero and must not be used
+with an ALE-based reward. This process is isolated from legacy Chemprop.
 """
 from contextlib import redirect_stdout
 import json
@@ -15,7 +15,7 @@ def build_predictor(checkpoint_paths, fingerprint_checkpoint, device_name):
     from chemprop import data
     from chemprop.cli.utils import make_dataset
     from chemprop.models import MPNN, load_model
-    from chemprop.nn import MveFFN
+    from chemprop.nn import MveFFN, RegressionFFN
 
     device = torch.device(device_name)
     if device.type == "cuda" and not torch.cuda.is_available():
@@ -29,9 +29,9 @@ def build_predictor(checkpoint_paths, fingerprint_checkpoint, device_name):
         model = load_model(Path(checkpoint), multicomponent=False, mol_atom_bond=False)
         if not isinstance(model, MPNN):
             raise TypeError(f"Expected a single-component Chemprop 2 MPNN: {checkpoint}")
-        if not isinstance(model.predictor, MveFFN):
+        if not isinstance(model.predictor, (MveFFN, RegressionFFN)):
             raise TypeError(
-                f"Expected a Chemprop 2 regression-mve/MveFFN checkpoint: {checkpoint}; "
+                f"Expected a Chemprop 2 regression or regression-mve checkpoint: {checkpoint}; "
                 f"got {type(model.predictor).__name__}"
             )
         model.to(device).eval()
@@ -71,15 +71,26 @@ def build_predictor(checkpoint_paths, fingerprint_checkpoint, device_name):
             )
         for model in models:
             output = model(batch.bmg, vd, xd)
-            if output.shape != (1, 1, 2):
-                raise ValueError(
-                    "T1 reward checkpoint must return one task with "
-                    f"[mean, variance]; got output shape {tuple(output.shape)}"
-                )
-            # Chemprop 2 MveFFN applies the checkpoint's output_transform here.
-            # The returned mean and variance are already in original target units.
-            predictions.append(float(output[0, 0, 0].item()))
-            aleatoric_variances.append(float(output[0, 0, 1].item()))
+            if isinstance(model.predictor, MveFFN):
+                if output.shape != (1, 1, 2):
+                    raise ValueError(
+                        "T1 MVE checkpoint must return one task with [mean, variance]; "
+                        f"got output shape {tuple(output.shape)}"
+                    )
+                # MveFFN applies its checkpoint output transform internally.
+                predictions.append(float(output[0, 0, 0].item()))
+                aleatoric_variances.append(float(output[0, 0, 1].item()))
+            else:
+                if output.shape != (1, 1):
+                    raise ValueError(
+                        "T1 regression checkpoint must return one task; "
+                        f"got output shape {tuple(output.shape)}"
+                    )
+                # A plain RegressionFFN has no aleatoric-variance head.
+                # The T1 Rank_Add example uses ALE=0 and EPI=0; ensemble
+                # variance is still computed from the three model means.
+                predictions.append(float(output[0, 0].item()))
+                aleatoric_variances.append(0.0)
 
         if not all(torch.isfinite(torch.tensor(x)).item() for x in predictions + aleatoric_variances):
             raise ValueError("Chemprop 2 returned a non-finite T1 prediction or variance")
