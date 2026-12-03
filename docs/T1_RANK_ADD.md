@@ -13,7 +13,7 @@
 
 RL 主进程使用项目原有环境。将 YAML 中的 `trainer.reward.rank_add_chemprop_python` 指向安装 Chemprop 2.3.1 的独立 Python 环境。三个 T1 checkpoint 和 Rank_Add 指纹均在该进程内计算。保持生成参考隐向量时相同的 Chemprop、RDKit 和 PyTorch 版本。
 
-可使用以下命令复现云端 CPU 测试环境。先将 YAML 中的 `rank_add_chemprop_python` 设为该虚拟环境解释器的绝对路径。真实 GPU 推理时，使用装有兼容 CUDA PyTorch 的原始 Chemprop 2 环境，并令 `trainer.gpu` 指向可见设备。
+可使用以下命令复现云端 CPU 测试环境。将用于测试的 YAML 中的 `rank_add_chemprop_python` 设为该虚拟环境解释器的绝对路径。真实 GPU 推理时，使用装有兼容 CUDA PyTorch 的原始 Chemprop 2 环境，并令 `trainer.gpu` 指向可见设备。
 
 ```bash
 uv venv --python 3.12 .venv-chemprop2
@@ -22,9 +22,13 @@ uv pip install --python .venv-chemprop2/bin/python \
 uv pip install --python .venv-chemprop2/bin/python \
   'chemprop==2.3.1' 'numpy==1.26.4' 'rdkit==2026.9.2'
 
-OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
 python -m pytest -q tests/test_t1_rank_add.py
+
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+python -m pytest -q tests/test_t1_rank_add_integration.py --t1-config path/to/experiment.yaml
 ```
+
+单元测试自行生成临时 YAML、checkpoint 和参考数据。集成测试通过 `--t1-config` 读取所选配置并检查其奖励字段，再使用配置指定的 Chemprop 2 解释器和合成模型做数值对照。省略 `--t1-config` 时跳过需要该配置的检查。相对配置路径按项目根目录解析。
 
 ## 验证与训练
 
@@ -42,6 +46,12 @@ python -m pytest -q tests/test_t1_rank_add.py
 
 ```bash
 nohup bash examples/RL/run_config_T1_rank_add.sh > config_T1_rank_add.log 2>&1 &
+```
+
+使用其他实验配置时，给启动脚本传入 YAML 路径。绝对路径可直接传入，相对路径从项目根目录解析。
+
+```bash
+nohup bash examples/RL/run_config_T1_rank_add.sh path/to/experiment.yaml > experiment.log 2>&1 &
 ```
 
 CPU 验证或训练时将 YAML 的 `trainer.gpu` 设为 `-1`。如需单独验证分子，从仓库根目录运行以下命令。
