@@ -98,6 +98,12 @@ class MPNNReward0(BaseMolReward):
             # Chemprop 2 MveFFN applies each checkpoint's output transform;
             # its means and variances are already in the original T1 units.
             response = self._t1_predictor(smiles)
+            if self.config.ALE > 0 and not response["aleatoric_available"]:
+                raise ValueError(
+                    "ALE reward requires Chemprop MveFFN checkpoints with an "
+                    "aleatoric-variance head; the loaded T1 checkpoint is RegressionFFN. "
+                    "Use EPI-only/no-uncertainty reward or train/load MVE checkpoints."
+                )
             predictions = [
                 np.asarray([[value]], dtype=float)
                 for value in response["predictions"]
