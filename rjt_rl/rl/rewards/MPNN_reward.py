@@ -9,6 +9,7 @@ from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
 from rjt_rl.rl.envs.states import State
 from .base_mol_reward import BaseMolReward, BaseMolRewardConfig
 from .chemprop_fingerprint import ChempropFingerprint
+from .chemprop_t1_predictor import ChempropT1Predictor
 from .rank_add import RankAddCalibration, T1_REFERENCE_DIR, locate_file
 from argparse import Namespace
 import csv
@@ -63,31 +64,60 @@ class MPNNReward0(BaseMolReward):
             self._rank_add = RankAddCalibration(latent_path, variance_path, config.knn_k)
 
         paths = (config.prop_model1, config.prop_model2, config.prop_model3)
-        self.model1, self.model2, self.model3 = (
-            load_checkpoint(path, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint)
-            for path in paths
-        )
-        self.scaler, _ = load_scalers(
-            config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint
-        )
-        self.model1.eval()
-        self.model2.eval()
-        self.model3.eval()
+        self._t1_predictor = None
+        self._fingerprint = None
+
         if enabled:
+            # These T1 checkpoints are Chemprop 2.3.1 MVE models. Load them in
+            # the isolated Chemprop 2 interpreter; never import them through
+            # the repository's legacy Chemprop package.
+            resolved_paths = tuple(locate_file(path) for path in paths)
+            self._t1_predictor = ChempropT1Predictor(
+                config.rank_add_chemprop_python, resolved_paths, self.device
+            )
+            self.scaler = None
             self._fingerprint = ChempropFingerprint(
                 config.rank_add_chemprop_python, fingerprint_checkpoint, self.device
             )
+            self.model1 = self.model2 = self.model3 = None
+        else:
+            # Preserve the original legacy Chemprop path for SA/TPSA rewards.
+            self.model1, self.model2, self.model3 = (
+                load_checkpoint(path, device=self.device, trusted_legacy=config.trusted_legacy_checkpoint)
+                for path in paths
+            )
+            self.scaler, _ = load_scalers(
+                config.prop_model1, trusted_legacy=config.trusted_legacy_checkpoint
+            )
+            self.model1.eval()
+            self.model2.eval()
+            self.model3.eval()
 
     def calc_score(self, state: State) -> float:
         smiles = Chem.MolToSmiles(state.mol)
-        predictions, aleatoric = [], []
-        with torch.no_grad():
-            for model in (self.model1, self.model2, self.model3):
-                prediction, logvar = model([smiles])
-                predictions.append(np.asarray(self.scaler.inverse_transform(prediction.cpu().numpy()), dtype=float))
-                aleatoric.append(np.asarray(
-                    self.scaler.inverse_transform_variance(logvar.exp().cpu().numpy()), dtype=float
-                ))
+        if self._t1_predictor is not None:
+            # Chemprop 2 MveFFN applies each checkpoint's output transform;
+            # its means and variances are already in the original T1 units.
+            response = self._t1_predictor(smiles)
+            predictions = [
+                np.asarray([[value]], dtype=float)
+                for value in response["predictions"]
+            ]
+            aleatoric = [
+                np.asarray([[value]], dtype=float)
+                for value in response["aleatoric_variances"]
+            ]
+        else:
+            predictions, aleatoric = [], []
+            with torch.no_grad():
+                for model in (self.model1, self.model2, self.model3):
+                    prediction, logvar = model([smiles])
+                    predictions.append(np.asarray(
+                        self.scaler.inverse_transform(prediction.cpu().numpy()), dtype=float
+                    ))
+                    aleatoric.append(np.asarray(
+                        self.scaler.inverse_transform_variance(logvar.exp().cpu().numpy()), dtype=float
+                    ))
 
         pred1, pred2, pred3 = predictions
         ale1, ale2, ale3 = aleatoric
