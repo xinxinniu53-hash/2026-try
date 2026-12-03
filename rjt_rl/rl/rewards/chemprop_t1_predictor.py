@@ -29,12 +29,13 @@ def _close(process, owner_pid):
 class ChempropT1Predictor:
     """One long-lived Chemprop 2 process per reward worker."""
 
-    def __init__(self, python, checkpoints, device):
+    def __init__(self, python, checkpoints, fingerprint_checkpoint, device):
         if len(checkpoints) != 3:
             raise ValueError(f"Expected exactly three T1 checkpoints, got {len(checkpoints)}")
         self._arguments = (
             str(python),
             *(str(Path(path).resolve()) for path in checkpoints),
+            str(Path(fingerprint_checkpoint).resolve()),
             str(device),
         )
         self._reset_worker()
@@ -113,4 +114,7 @@ class ChempropT1Predictor:
                 raise RuntimeError("Chemprop T1 worker returned invalid predictions")
             if not isinstance(variances, list) or len(variances) != 3:
                 raise RuntimeError("Chemprop T1 worker returned invalid aleatoric variances")
+            fingerprint = response.get("fingerprint")
+            if not isinstance(fingerprint, list) or len(fingerprint) != 300:
+                raise RuntimeError("Chemprop T1 worker returned an invalid 300-dimensional fingerprint")
             return response
