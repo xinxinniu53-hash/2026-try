@@ -1,8 +1,4 @@
 # RL-uncertainty
-Implementation of "coming soon" by Xinxin Niu, Yanfeng Dang, Yajing Sun, and Wenping Hu.  
-(Paper: coming soon)
-
-# ![](png/TOC.png)
 
 ## Environment
 
@@ -49,12 +45,4 @@ The finite ReDD-COFFEE fragment dataset and its provenance are documented in the
 [build guide](scripts/cof_fragment_dataset/README.md) describes source retrieval,
 offline replay and compatibility checks with the current RJT vocabulary.
 
-## Citation
-If you find our work relevant to your research, please cite:
-```
-@article{title={coming soon},
-    author={Xinxin Niu, Yanfeng Dang, Yajing Sun, and Wenping Hu},
-    year={2025},
-    journal={coming soon}
-}
-```
+
