@@ -221,6 +221,44 @@ models.save_model(sys.argv[1], model)
     return python, model_path, smiles, pd.read_csv(expected_path).to_numpy()
 
 
+def test_t1_predictor_worker_with_chemprop2_mve(tmp_path):
+    python = os.environ.get("T1_TEST_CHEMPROP_PYTHON")
+    if not python:
+        pytest.skip("Set T1_TEST_CHEMPROP_PYTHON to test the Chemprop 2 MVE worker")
+
+    from rjt_rl.rl.rewards.chemprop_t1_predictor import ChempropT1Predictor
+
+    checkpoints = [tmp_path / f"mve_{i}.pt" for i in range(3)]
+    create_model = """
+import sys
+import torch
+from chemprop import featurizers, models, nn
+torch.manual_seed(int(sys.argv[2]))
+d_v, d_e = featurizers.SimpleMoleculeMolGraphFeaturizer().shape
+mp = nn.BondMessagePassing(d_v=d_v, d_e=d_e, d_h=64)
+predictor = nn.MveFFN(input_dim=64, hidden_dim=300)
+model = models.MPNN(mp, nn.MeanAggregation(), predictor)
+models.save_model(sys.argv[1], model)
+"""
+    for index, checkpoint in enumerate(checkpoints):
+        subprocess.run([python, "-I", "-c", create_model, str(checkpoint), str(index + 1)], check=True)
+
+    predictor = ChempropT1Predictor(
+        python, checkpoints, checkpoints[0], "cpu"
+    )
+    try:
+        result = predictor("CCO")
+        assert len(result["predictions"]) == 3
+        assert len(result["aleatoric_variances"]) == 3
+        assert len(result["fingerprint"]) == LATENT_DIM
+        assert np.isfinite(result["predictions"]).all()
+        assert np.isfinite(result["aleatoric_variances"]).all()
+        assert (np.asarray(result["aleatoric_variances"]) >= 0).all()
+        assert np.isfinite(result["fingerprint"]).all()
+    finally:
+        predictor.close()
+
+
 @pytest.mark.parametrize("device", ["cpu", "cuda:0"])
 def test_worker_equals_fingerprint_cli(device, chemprop2_inputs):
     if device.startswith("cuda") and not torch.cuda.is_available():
