@@ -141,6 +141,18 @@ def test_rank_threshold_in_step_and_final_reward(
     fingerprint_path = tmp_path / "test.pt"
     fingerprint_path.touch()
     monkeypatch.setattr(MPNN_reward, "ChempropFingerprint", FixedEncoder)
+
+    class FixedT1Predictor:
+        def __init__(self, *args):
+            pass
+
+        def __call__(self, smiles):
+            return {
+                "predictions": [5.0, 7.0, 9.0],
+                "aleatoric_variances": [4.0, 4.0, 4.0],
+            }
+
+    monkeypatch.setattr(MPNN_reward, "ChempropT1Predictor", FixedT1Predictor)
     pd.DataFrame({"Ensemble_Variance": [0, 0, 0, 0, 10]}).to_csv(variance, index=False)
     reward = reward_factory(
         rank_add_enabled=True, rank_add_latent_csv=str(latent), rank_add_variance_csv=str(variance),
