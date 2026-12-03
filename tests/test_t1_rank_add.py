@@ -222,7 +222,8 @@ models.save_model(sys.argv[1], model)
     return python, model_path, smiles, pd.read_csv(expected_path).to_numpy()
 
 
-def test_t1_predictor_worker_with_chemprop2_mve(tmp_path):
+@pytest.mark.parametrize("predictor_name", ["MveFFN", "RegressionFFN"])
+def test_t1_predictor_worker_with_chemprop2_regression(tmp_path, predictor_name):
     python = os.environ.get("T1_TEST_CHEMPROP_PYTHON")
     if not python:
         pytest.skip("Set T1_TEST_CHEMPROP_PYTHON to test the Chemprop 2 MVE worker")
@@ -237,12 +238,15 @@ from chemprop import featurizers, models, nn
 torch.manual_seed(int(sys.argv[2]))
 d_v, d_e = featurizers.SimpleMoleculeMolGraphFeaturizer().shape
 mp = nn.BondMessagePassing(d_v=d_v, d_e=d_e, d_h=64)
-predictor = nn.MveFFN(input_dim=64, hidden_dim=300)
+predictor_cls = getattr(nn, sys.argv[3])
+predictor = predictor_cls(input_dim=64, hidden_dim=300)
 model = models.MPNN(mp, nn.MeanAggregation(), predictor)
 models.save_model(sys.argv[1], model)
 """
     for index, checkpoint in enumerate(checkpoints):
-        subprocess.run([python, "-I", "-c", create_model, str(checkpoint), str(index + 1)], check=True)
+        subprocess.run([
+            python, "-I", "-c", create_model, str(checkpoint), str(index + 1), predictor_name
+        ], check=True)
 
     smiles = "CCO"
     input_csv = tmp_path / "one_molecule.csv"
@@ -266,7 +270,9 @@ models.save_model(sys.argv[1], model)
         result = predictor(smiles)
         assert len(result["predictions"]) == 3
         assert len(result["aleatoric_variances"]) == 3
-        assert result["aleatoric_available"] is True
+        assert result["aleatoric_available"] is (predictor_name == "MveFFN")
+        if predictor_name == "RegressionFFN":
+            assert result["aleatoric_variances"] == [0.0, 0.0, 0.0]
         assert len(result["fingerprint"]) == LATENT_DIM
         assert np.isfinite(result["predictions"]).all()
         assert np.isfinite(result["aleatoric_variances"]).all()
