@@ -2,7 +2,7 @@
 
 ## 实现与科学约定
 
-- 隐向量使用配置指定的原始 Chemprop 2 checkpoint。独立 Python 进程用 Chemprop 的 `load_model` 加载一次，并用与给定 `chemprop fingerprint` 命令一致的单分子图、默认 V2 原子特征、默认氢与立体化学选项和 `model.encoding(..., i=-1)`。通过 `eval()` 与 `torch.inference_mode()` 推理，并检查输出为 300 维。原来三个奖励模型由仓库内置 Chemprop 加载，仍按模型 1 的 scaler 反变换预测和 aleatoric 方差。
+- 三个 T1 奖励 checkpoint 均由独立 Chemprop 2.3.1 Python 进程加载，避免与仓库内置旧版 Chemprop 冲突。该进程同时提取模型 0 的 300 维隐向量，并用三个 MVE 模型输出预测均值和 aleatoric 方差。隐向量采用与 `chemprop fingerprint --ffn-block-index -1` 一致的 `model.encoding(..., i=-1)`、默认 V2 分子图特征。Chemprop 2 的 MVE 输出变换已在模型内部应用，均值和方差均处于原始目标单位，不再额外调用旧版 scaler。若指纹 checkpoint 与模型 0 路径相同，只加载一次。
 - 初始化读取两个 CSV 并建立一次精确 Euclidean KNN 索引。距离校准使用参考隐向量之间的留一法 20-NN 平均距离，只排除查询行自身。其他行即使向量相同，仍以零距离参与。方差校准保留 `Ensemble_Variance` 的全部行和权重。两个校准分布独立构造，无需按 SMILES 或 `Nearest_Reference_Index` 做连接，也不使用文件中的 `Nearest_Latent_Distance`。
 - Rank 使用右连续经验 CDF，即参考样本中小于或等于查询值的比例。并列样本全部计入。低于最小值时为 0，达到或超过最大值时为 1。不使用当前生成批次拟合排名。Rank_Add 为两个 Rank 的算术平均，严格大于 0.9 时返回 0。
 - T1 方差是反归一化后三个模型预测的总体方差，`ddof=0`，与原奖励的 EPI 方差一致。使用正式训练数据前，可用原 T1 三模型复核 CSV 采用相同物理尺度。现有云工作区没有这些 checkpoint，CSV 数值本身无法验证尺度。
@@ -11,7 +11,7 @@
 
 ## 环境
 
-RL 主进程使用项目原有环境。为 `T1_CHEMPROP_PYTHON` 指定导出隐向量所用 Chemprop 2 环境的 Python，保持相同的 Chemprop 与 RDKit 版本。两个 Chemprop 实现使用独立解释器。云端数值对照使用 Chemprop 2.2.3，RDKit 2024.3.2 和 CPU PyTorch 2.8.0。
+RL 主进程使用项目原有环境。`T1_CHEMPROP_PYTHON` 指向安装 Chemprop 2.3.1 的独立 Python 环境；三个 T1 checkpoint 和 Rank_Add 指纹均在该进程内计算，项目旧版 Chemprop 不会加载这些 checkpoint。建议保持生成参考隐向量时相同的 Chemprop 2.3.1、RDKit 和 PyTorch 版本。
 
 可使用以下命令复现云端 CPU 测试环境。真实 GPU 推理时，使用装有兼容 CUDA PyTorch 的原始 Chemprop 2 环境，并令 `trainer.gpu` 指向可见设备。
 
@@ -20,7 +20,7 @@ uv venv --python 3.12 .venv-chemprop2
 uv pip install --python .venv-chemprop2/bin/python \
   --index https://download.pytorch.org/whl/cpu 'torch==2.8.0+cpu'
 uv pip install --python .venv-chemprop2/bin/python \
-  'chemprop==2.2.3' 'numpy==1.26.4' 'rdkit==2024.3.2'
+  'chemprop==2.3.1' 'numpy==1.26.4' 'rdkit==2024.3.2'
 
 T1_TEST_CHEMPROP_PYTHON="$PWD/.venv-chemprop2/bin/python" \
 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
@@ -54,8 +54,8 @@ CPU 验证或训练时追加 `trainer.gpu=-1`。如从随机策略开始，训�
 ## 云端验证结果
 
 - 两份用户提供的 CSV 成功建立校准分布，包含 5,012 条隐向量和 299 条方差记录。两组校准值均为有限数值。
-- 完整测试套件通过 23 项，其中包括原 ZIP 奖励回归和使用合成 checkpoint 的 Chemprop 2 CLI 数值对照。6 项 CUDA 测试因云环境无可用 GPU 而跳过。
+- 原有云端测试曾验证旧版指纹子进程与 Rank_Add 计算；新增 Chemprop 2.3.1 MVE worker 集成测试需在设置 `T1_TEST_CHEMPROP_PYTHON` 的环境中运行。真实三模型 checkpoint 与 RTX PRO 5000 的端到端结果仍需在服务器验证。
 - 使用合成 checkpoint 的 CPU PPO 训练启用过滤，完成 16 步并保存优化器状态。验证脚本成功输出分子得分及风险诊断。
 - 云环境缺少服务器的真实 T1 checkpoint 与原始按行排列的 SMILES，真实向量锚点和方差尺度仍待在服务器上复核。
 
-[Chemprop 2.2.3 fingerprint 命令源码](https://github.com/chemprop/chemprop/blob/v2.2.3/chemprop/cli/fingerprint.py)
+[Chemprop 2.3.1 fingerprint 命令源码](https://github.com/chemprop/chemprop/blob/v2.3.1/chemprop/cli/fingerprint.py)
