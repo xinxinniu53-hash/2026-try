@@ -138,6 +138,7 @@ def test_rank_threshold_in_step_and_final_reward(
             return {
                 "predictions": [5.0, 7.0, 9.0],
                 "aleatoric_variances": [4.0, 4.0, 4.0],
+                "aleatoric_available": True,
                 # Outside the entire distance calibration distribution.
                 "fingerprint": np.full(LATENT_DIM, 1000.0).tolist(),
             }
@@ -265,6 +266,7 @@ models.save_model(sys.argv[1], model)
         result = predictor(smiles)
         assert len(result["predictions"]) == 3
         assert len(result["aleatoric_variances"]) == 3
+        assert result["aleatoric_available"] is True
         assert len(result["fingerprint"]) == LATENT_DIM
         assert np.isfinite(result["predictions"]).all()
         assert np.isfinite(result["aleatoric_variances"]).all()
