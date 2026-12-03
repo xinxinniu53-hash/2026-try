@@ -114,6 +114,8 @@ class ChempropT1Predictor:
                 raise RuntimeError("Chemprop T1 worker returned invalid predictions")
             if not isinstance(variances, list) or len(variances) != 3:
                 raise RuntimeError("Chemprop T1 worker returned invalid aleatoric variances")
+            if not isinstance(response.get("aleatoric_available"), bool):
+                raise RuntimeError("Chemprop T1 worker did not report aleatoric-variance capability")
             fingerprint = response.get("fingerprint")
             if not isinstance(fingerprint, list) or len(fingerprint) != 300:
                 raise RuntimeError("Chemprop T1 worker returned an invalid 300-dimensional fingerprint")
