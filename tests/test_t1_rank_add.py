@@ -1,6 +1,10 @@
 from dataclasses import fields
+import json
+import os
 from pathlib import Path
+from shutil import copyfile
 import subprocess
+import sys
 
 import numpy as np
 from omegaconf import OmegaConf
@@ -17,8 +21,7 @@ from rjt_rl.rl.rewards.chemprop_fingerprint import ChempropFingerprint
 from rjt_rl.rl.rewards.rank_add import LATENT_DIM, RankAddCalibration, locate_file
 from rjt_rl.utils.config_wrapper import obj_from_config
 
-ROOT = Path(__file__).resolve().parents[1]
-T1_YAML = ROOT / "examples/RL/config_T1_rank_add.yaml"
+T1_YAML = Path("examples/RL/config_T1_rank_add.yaml")
 
 
 def write_latent(path, vectors):
@@ -62,7 +65,7 @@ def test_exact_distances_and_right_cdf(references):
 def test_invalid_calibration(references, tmp_path):
     latent, variance, vectors = references
     with pytest.raises(FileNotFoundError, match="not_present"):
-        locate_file(tmp_path / "not_present.csv", reference=True)
+        locate_file(tmp_path / "not_present.csv")
     with pytest.raises(ValueError, match="knn_k"):
         RankAddCalibration(latent, variance, k=len(vectors), threshold=0.9)
     with pytest.raises(ValueError, match="rank_add_threshold"):
@@ -160,7 +163,7 @@ def test_rank_threshold_in_step_and_final_reward(
     pd.DataFrame({"Ensemble_Variance": [0, 0, 0, 0, 10]}).to_csv(variance, index=False)
     reward = reward_factory(
         rank_add_enabled=True, rank_add_latent_csv=str(latent), rank_add_variance_csv=str(variance),
-        rank_add_fingerprint_checkpoint=fixed_t1_checkpoint, rank_add_chemprop_python="fixture",
+        rank_add_fingerprint_checkpoint=fixed_t1_checkpoint, rank_add_chemprop_python=sys.executable,
         knn_k=20, rank_add_threshold=0.9,
         use_final_reward=use_final_reward, valid_step_reward=0.4, reuse_step_score=True,
         **model_paths,
@@ -182,7 +185,7 @@ def test_rank_threshold_in_step_and_final_reward(
     pd.DataFrame({"Ensemble_Variance": [0, 0, 0, 0, 0]}).to_csv(variance, index=False)
     rejected_reward = reward_factory(
         rank_add_enabled=True, rank_add_latent_csv=str(latent), rank_add_variance_csv=str(variance),
-        rank_add_fingerprint_checkpoint=fixed_t1_checkpoint, rank_add_chemprop_python="fixture",
+        rank_add_fingerprint_checkpoint=fixed_t1_checkpoint, rank_add_chemprop_python=sys.executable,
         knn_k=20, rank_add_threshold=0.9,
         use_final_reward=use_final_reward, valid_step_reward=0.4, reuse_step_score=True,
         **model_paths,
@@ -211,7 +214,43 @@ def test_yaml_reward_schema_without_environment(monkeypatch):
     schema = OmegaConf.merge(OmegaConf.structured(MPNN_reward.MPNNReward0Config), config)
     base_fields = {field.name for field in fields(BaseMolRewardConfig)}
     assert set(config) - base_fields == set(schema) - base_fields
-    assert schema.rank_add_enabled and schema.knn_k == 20 and schema.rank_add_threshold == 0.9
+    assert schema.rank_add_enabled and schema.knn_k == 20 and schema.rank_add_threshold == 0.1
+    assert Path(example.trainer.pretrained_model).is_absolute()
+    assert all(Path(schema[key]).is_absolute() for key in (
+        "prop_model1", "prop_model2", "prop_model3", "rank_add_fingerprint_checkpoint",
+        "rank_add_latent_csv", "rank_add_variance_csv", "rank_add_chemprop_python",
+    ))
+
+
+def test_launcher_sets_project_root_from_another_directory(tmp_path):
+    project = tmp_path / "project with spaces"
+    yaml_path = project / T1_YAML
+    yaml_path.parent.mkdir(parents=True)
+    copyfile(T1_YAML, yaml_path)
+    script_name = "run_config_T1_rank_add.sh"
+    launcher = yaml_path.with_name(script_name)
+    copyfile(T1_YAML.with_name(script_name), launcher)
+    trainer = project / "scripts/rl/train_ppo.py"
+    trainer.parent.mkdir(parents=True)
+    trainer.write_text(
+        "import json, os, sys\n"
+        "print(json.dumps([os.getcwd(), sys.argv[1:]]))\n",
+        encoding="utf-8",
+    )
+    env = {**os.environ, "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
+    result = subprocess.run(["bash", launcher], cwd=tmp_path, env=env,
+                            check=True, capture_output=True, text=True)
+    assert json.loads(result.stdout) == [str(project), [f"yaml={yaml_path}"]]
+
+
+def test_configured_files_use_working_directory_and_preserve_symlinks(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other/model.pt").touch()
+    (tmp_path / "model-link.pt").symlink_to("other/model.pt")
+    assert locate_file("model-link.pt") == tmp_path / "model-link.pt"
+    with pytest.raises(FileNotFoundError, match=str(tmp_path / "model.pt")):
+        locate_file("model.pt")
 
 
 def test_enabled_filter_requires_yaml_parameters(reward_factory):
@@ -226,6 +265,7 @@ def test_yaml_k_and_threshold_reach_reward(references, reward_factory, fixed_t1_
         "knn_k": 5, "rank_add_threshold": 0.74,
         "rank_add_latent_csv": str(latent), "rank_add_variance_csv": str(variance),
         "rank_add_fingerprint_checkpoint": fixed_t1_checkpoint,
+        "rank_add_chemprop_python": sys.executable,
         "prop_model1": fixed_t1_checkpoint, "prop_model2": fixed_t1_checkpoint, "prop_model3": fixed_t1_checkpoint,
     })
     reward = reward_factory(**config)
@@ -239,7 +279,7 @@ def test_yaml_k_and_threshold_reach_reward(references, reward_factory, fixed_t1_
 @pytest.fixture(scope="module")
 def chemprop2_python():
     configured_python = OmegaConf.load(T1_YAML).trainer.reward.rank_add_chemprop_python
-    python = ROOT / Path(configured_python).expanduser()
+    python = Path(configured_python).expanduser().absolute()
     if not python.is_file():
         pytest.skip(f"Chemprop 2 Python from config_T1_rank_add.yaml is unavailable: {python}")
     return python

@@ -8,28 +8,13 @@ from sklearn.neighbors import NearestNeighbors
 LATENT_DIM = 300
 
 
-def locate_file(value, *, reference=False):
-    """Resolve an explicit path, or find a uniquely named input in the project."""
-    path = Path(value).expanduser()
-    if path.is_file():
-        return path.resolve()
-
-    project = Path(__file__).resolve().parents[3]
-    candidates = {p.resolve() for p in project.rglob(path.name) if p.is_file()}
-    if reference:
-        attachments = project.parent / "attachments"
-        candidates.update(p.resolve() for p in attachments.glob(f"*/{path.name}") if p.is_file())
-    elif path.is_absolute():
-        # Many Chemprop runs contain best.pt. Match the run folder as well.
-        tail = path.parts[-4:]
-        candidates = {p for p in candidates if p.parts[-len(tail):] == tail}
-    else:
-        candidates = {p for p in candidates if p.parts[-len(path.parts):] == path.parts}
-
-    if len(candidates) == 1:
-        return candidates.pop()
-    detail = f"; matches: {sorted(str(p) for p in candidates)}" if candidates else ""
-    raise FileNotFoundError(f"Cannot resolve {path} in project {project}{detail}")
+def locate_file(value):
+    """Check the configured path against the working directory set by the launcher."""
+    # Preserve interpreter symlinks so a virtual environment keeps its identity.
+    path = Path(value).expanduser().absolute()
+    if not path.is_file():
+        raise FileNotFoundError(f"Configured T1 file does not exist: {path}")
+    return path
 
 
 def _read_numeric(path, columns):

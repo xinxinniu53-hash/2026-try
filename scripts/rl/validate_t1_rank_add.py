@@ -15,7 +15,7 @@ from rjt_rl.rl.rewards.rank_add import LATENT_DIM, locate_file
 
 def check_anchors(reward, path, count):
     smiles = pd.read_csv(path, usecols=["SMILES"], encoding="utf-8-sig")["SMILES"]
-    source = locate_file(reward.config.rank_add_latent_csv, reference=True)
+    source = locate_file(reward.config.rank_add_latent_csv)
     reference = pd.read_csv(source, usecols=[f"fp_{i}" for i in range(LATENT_DIM)])
     if len(smiles) != len(reference) or not 1 <= count <= len(reference):
         raise ValueError("Anchor CSV must use the original latent row order and have the same row count")

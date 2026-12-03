@@ -57,8 +57,8 @@ class MPNNReward0(BaseMolReward):
             missing = [key for key in required if getattr(config, key) in (None, "")]
             if missing:
                 raise ValueError(f"Set {', '.join(missing)} under trainer.reward to enable Rank_Add")
-            latent_path = locate_file(config.rank_add_latent_csv, reference=True)
-            variance_path = locate_file(config.rank_add_variance_csv, reference=True)
+            latent_path = locate_file(config.rank_add_latent_csv)
+            variance_path = locate_file(config.rank_add_variance_csv)
             fingerprint_checkpoint = locate_file(config.rank_add_fingerprint_checkpoint)
             self._rank_add = RankAddCalibration(
                 latent_path, variance_path, k=config.knn_k, threshold=config.rank_add_threshold,
@@ -74,7 +74,7 @@ class MPNNReward0(BaseMolReward):
             # the repository's legacy Chemprop package.
             resolved_paths = tuple(locate_file(path) for path in paths)
             self._t1_predictor = ChempropT1Predictor(
-                config.rank_add_chemprop_python,
+                locate_file(config.rank_add_chemprop_python),
                 resolved_paths,
                 fingerprint_checkpoint,
                 self.device,
