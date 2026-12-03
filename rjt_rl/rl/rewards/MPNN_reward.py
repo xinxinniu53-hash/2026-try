@@ -8,7 +8,6 @@ from rdkit.DataStructs import TanimotoSimilarity
 from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
 from rjt_rl.rl.envs.states import State
 from .base_mol_reward import BaseMolReward, BaseMolRewardConfig
-from .chemprop_fingerprint import ChempropFingerprint
 from .chemprop_t1_predictor import ChempropT1Predictor
 from .rank_add import RankAddCalibration, T1_REFERENCE_DIR, locate_file
 from argparse import Namespace
@@ -73,12 +72,12 @@ class MPNNReward0(BaseMolReward):
             # the repository's legacy Chemprop package.
             resolved_paths = tuple(locate_file(path) for path in paths)
             self._t1_predictor = ChempropT1Predictor(
-                config.rank_add_chemprop_python, resolved_paths, self.device
+                config.rank_add_chemprop_python,
+                resolved_paths,
+                fingerprint_checkpoint,
+                self.device,
             )
             self.scaler = None
-            self._fingerprint = ChempropFingerprint(
-                config.rank_add_chemprop_python, fingerprint_checkpoint, self.device
-            )
             self.model1 = self.model2 = self.model3 = None
         else:
             # Preserve the original legacy Chemprop path for SA/TPSA rewards.
@@ -135,7 +134,9 @@ class MPNNReward0(BaseMolReward):
                 "T1_Ensemble_Variance": avg_epi_uncs,
                 "T1_Predictions": [float(p[0, 0]) for p in predictions],
             })
-            state.score_dict.update(self._rank_add.score(self._fingerprint(smiles), avg_epi_uncs))
+            state.score_dict.update(
+                self._rank_add.score(response["fingerprint"], avg_epi_uncs)
+            )
             if state.score_dict["Rank_Add_Rejected"]:
                 return 0.0
 
