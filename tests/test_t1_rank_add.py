@@ -243,11 +243,26 @@ models.save_model(sys.argv[1], model)
     for index, checkpoint in enumerate(checkpoints):
         subprocess.run([python, "-I", "-c", create_model, str(checkpoint), str(index + 1)], check=True)
 
+    smiles = "CCO"
+    input_csv = tmp_path / "one_molecule.csv"
+    pd.DataFrame({"SMILES": [smiles]}).to_csv(input_csv, index=False)
+    cli_output = tmp_path / "fingerprints.csv"
+    subprocess.run([
+        str(Path(python).with_name("chemprop")), "fingerprint",
+        "--test-path", str(input_csv), "--model-path", str(checkpoints[0]),
+        "--smiles-columns", "SMILES", "--ffn-block-index", "-1",
+        "--accelerator", "cpu", "--devices", "1", "--batch-size", "64",
+        "--output", str(cli_output),
+    ], check=True, cwd=tmp_path)
+    expected_fingerprint = pd.read_csv(
+        tmp_path / "fingerprints_0.csv"
+    ).iloc[0].to_numpy(dtype=float)
+
     predictor = ChempropT1Predictor(
         python, checkpoints, checkpoints[0], "cpu"
     )
     try:
-        result = predictor("CCO")
+        result = predictor(smiles)
         assert len(result["predictions"]) == 3
         assert len(result["aleatoric_variances"]) == 3
         assert len(result["fingerprint"]) == LATENT_DIM
@@ -255,6 +270,9 @@ models.save_model(sys.argv[1], model)
         assert np.isfinite(result["aleatoric_variances"]).all()
         assert (np.asarray(result["aleatoric_variances"]) >= 0).all()
         assert np.isfinite(result["fingerprint"]).all()
+        np.testing.assert_allclose(
+            result["fingerprint"], expected_fingerprint, atol=2e-6, rtol=1e-5
+        )
     finally:
         predictor.close()
 
