@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 
 
-def build_predictor(checkpoint_paths, device_name):
+def build_predictor(checkpoint_paths, fingerprint_checkpoint, device_name):
     import torch
     from chemprop import data
     from chemprop.cli.utils import make_dataset
@@ -37,6 +37,18 @@ def build_predictor(checkpoint_paths, device_name):
         model.to(device).eval()
         models.append(model)
 
+    # Reuse model 0 when it is the exact fingerprint checkpoint. Otherwise
+    # load the explicitly configured fingerprint checkpoint independently.
+    if Path(fingerprint_checkpoint).resolve() == Path(checkpoint_paths[0]).resolve():
+        fingerprint_model = models[0]
+    else:
+        fingerprint_model = load_model(
+            Path(fingerprint_checkpoint), multicomponent=False, mol_atom_bond=False
+        )
+        if not isinstance(fingerprint_model, MPNN):
+            raise TypeError("Expected a single-component Chemprop 2 fingerprint MPNN")
+        fingerprint_model.to(device).eval()
+
     @torch.inference_mode()
     def predict(smiles):
         point = data.MoleculeDatapoint.from_smi(smiles)
@@ -51,6 +63,12 @@ def build_predictor(checkpoint_paths, device_name):
 
         predictions = []
         aleatoric_variances = []
+        fingerprint = fingerprint_model.encoding(batch.bmg, vd, xd, i=-1)
+        if fingerprint.shape != (1, 300) or not torch.isfinite(fingerprint).all().item():
+            raise ValueError(
+                "Expected the Chemprop --ffn-block-index -1 representation "
+                f"to have shape (1, 300), got {tuple(fingerprint.shape)}"
+            )
         for model in models:
             output = model(batch.bmg, vd, xd)
             if output.shape != (1, 1, 2):
@@ -71,6 +89,7 @@ def build_predictor(checkpoint_paths, device_name):
         return {
             "predictions": predictions,
             "aleatoric_variances": aleatoric_variances,
+            "fingerprint": fingerprint[0].cpu().tolist(),
         }
 
     return predict
@@ -78,15 +97,16 @@ def build_predictor(checkpoint_paths, device_name):
 
 def main():
     output = sys.stdout
-    if len(sys.argv) != 5:
-        print(json.dumps({"error": "Expected three checkpoint paths and a device"}), file=output, flush=True)
+    if len(sys.argv) != 6:
+        print(json.dumps({"error": "Expected three T1 checkpoints, one fingerprint checkpoint, and a device"}), file=output, flush=True)
         return 2
 
     checkpoint_paths = sys.argv[1:4]
-    device_name = sys.argv[4]
+    fingerprint_checkpoint = sys.argv[4]
+    device_name = sys.argv[5]
     with redirect_stdout(sys.stderr):
         try:
-            predict = build_predictor(checkpoint_paths, device_name)
+            predict = build_predictor(checkpoint_paths, fingerprint_checkpoint, device_name)
             predict("CC")
             print(json.dumps({"ready": True}), file=output, flush=True)
         except Exception as exc:
