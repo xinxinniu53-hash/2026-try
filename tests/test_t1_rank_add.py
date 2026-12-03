@@ -129,29 +129,21 @@ def test_rank_threshold_in_step_and_final_reward(
 ):
     latent, variance, _ = references
 
-    class FixedEncoder:
+    class FixedT1Predictor:
         def __init__(self, *args):
             self.calls = 0
 
         def __call__(self, smiles):
             self.calls += 1
-            # Outside the entire distance calibration distribution.
-            return np.full(LATENT_DIM, 1000.0)
-
-    fingerprint_path = tmp_path / "test.pt"
-    fingerprint_path.touch()
-    monkeypatch.setattr(MPNN_reward, "ChempropFingerprint", FixedEncoder)
-
-    class FixedT1Predictor:
-        def __init__(self, *args):
-            pass
-
-        def __call__(self, smiles):
             return {
                 "predictions": [5.0, 7.0, 9.0],
                 "aleatoric_variances": [4.0, 4.0, 4.0],
+                # Outside the entire distance calibration distribution.
+                "fingerprint": np.full(LATENT_DIM, 1000.0).tolist(),
             }
 
+    fingerprint_path = tmp_path / "test.pt"
+    fingerprint_path.touch()
     monkeypatch.setattr(MPNN_reward, "ChempropT1Predictor", FixedT1Predictor)
     pd.DataFrame({"Ensemble_Variance": [0, 0, 0, 0, 10]}).to_csv(variance, index=False)
     reward = reward_factory(
@@ -187,7 +179,7 @@ def test_rank_threshold_in_step_and_final_reward(
         assert rejected.score_dict["Rank_Add"] == 1
         assert rejected.score_dict["Rank_Add_Rejected"] is True
         assert rejected_reward.final_reward(rejected) == 0
-    assert rejected_reward._fingerprint.calls == 2
+    assert rejected_reward._t1_predictor.calls == 2
 
 
 def test_yaml_reward_schema():
