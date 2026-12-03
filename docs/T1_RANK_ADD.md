@@ -2,7 +2,7 @@
 
 ## 实现与科学约定
 
-- 三个 T1 奖励 checkpoint 均由独立 Chemprop 2.3.1 Python 进程加载，避免与仓库内置旧版 Chemprop 冲突。该进程同时提取模型 0 的 300 维隐向量，并用三个 MVE 模型输出预测均值和 aleatoric 方差。隐向量采用与 `chemprop fingerprint --ffn-block-index -1` 一致的 `model.encoding(..., i=-1)`、默认 V2 分子图特征。Chemprop 2 的 MVE 输出变换已在模型内部应用，均值和方差均处于原始目标单位，不再额外调用旧版 scaler。若指纹 checkpoint 与模型 0 路径相同，只加载一次。
+- 三个 T1 奖励 checkpoint 均由独立 Chemprop 2.3.1 Python 进程加载，避免与仓库内置旧版 Chemprop 冲突。该进程同时提取模型 0 的 300 维隐向量，并用三个 Chemprop 2 回归模型输出预测均值；同时兼容 `RegressionFFN` 和 `MveFFN`。MVE 模型提供 aleatoric 方差，普通 `RegressionFFN` 没有方差输出，此时仅将 aleatoric 方差记录为 0（不可用于 ALE 奖励）。隐向量采用与 `chemprop fingerprint --ffn-block-index -1` 一致的 `model.encoding(..., i=-1)`、默认 V2 分子图特征。Chemprop 2 的输出变换已在模型内部应用，预测均值处于原始目标单位，不再额外调用旧版 scaler。若使用 `RegressionFFN`，只能计算三个模型均值的 EPI 方差；启用 ALE 奖励会明确报错。若指纹 checkpoint 与模型 0 路径相同，只加载一次。
 - 初始化读取两个 CSV 并建立一次精确 Euclidean KNN 索引。距离校准使用参考隐向量之间的留一法 20-NN 平均距离，只排除查询行自身。其他行即使向量相同，仍以零距离参与。方差校准保留 `Ensemble_Variance` 的全部行和权重。两个校准分布独立构造，无需按 SMILES 或 `Nearest_Reference_Index` 做连接，也不使用文件中的 `Nearest_Latent_Distance`。
 - Rank 使用右连续经验 CDF，即参考样本中小于或等于查询值的比例。并列样本全部计入。低于最小值时为 0，达到或超过最大值时为 1。不使用当前生成批次拟合排名。Rank_Add 为两个 Rank 的算术平均，严格大于 0.9 时返回 0。
 - T1 方差是反归一化后三个模型预测的总体方差，`ddof=0`，与原奖励的 EPI 方差一致。使用正式训练数据前，可用原 T1 三模型复核 CSV 采用相同物理尺度。现有云工作区没有这些 checkpoint，CSV 数值本身无法验证尺度。
