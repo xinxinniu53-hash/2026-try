@@ -21,7 +21,9 @@ def check_anchors(reward, path, count):
         raise ValueError("Anchor CSV must use the original latent row order and have the same row count")
     indices = np.linspace(0, len(reference) - 1, num=count, dtype=int)
     expected = reference[[f"fp_{i}" for i in range(LATENT_DIM)]].iloc[indices].to_numpy()
-    actual = np.asarray([reward._fingerprint(smiles.iloc[i]) for i in indices])
+    actual = np.asarray([
+        reward._t1_predictor(smiles.iloc[i])["fingerprint"] for i in indices
+    ])
     np.testing.assert_allclose(actual, expected, rtol=1e-5, atol=5e-6)
     print(json.dumps({"latent_anchors_checked": count, "max_abs_error": float(np.max(abs(actual - expected)))}))
 
@@ -56,8 +58,8 @@ def main():
             score = reward.calc_score(state)
             print(json.dumps({"SMILES": smiles, **state.score_dict, "Final_reward": score}, ensure_ascii=False))
     finally:
-        if reward._rank_add is not None:
-            reward._fingerprint.close()
+        if reward._t1_predictor is not None:
+            reward._t1_predictor.close()
 
 
 if __name__ == "__main__":
