@@ -1,4 +1,4 @@
-import os
+from dataclasses import fields
 from pathlib import Path
 import subprocess
 
@@ -12,10 +12,13 @@ import torch
 from chemprop.data import StandardScaler
 from rjt_rl.rl.envs.states import State
 from rjt_rl.rl.rewards import MPNN_reward
+from rjt_rl.rl.rewards.base_mol_reward import BaseMolRewardConfig
 from rjt_rl.rl.rewards.chemprop_fingerprint import ChempropFingerprint
 from rjt_rl.rl.rewards.rank_add import LATENT_DIM, RankAddCalibration, locate_file
+from rjt_rl.utils.config_wrapper import obj_from_config
 
 ROOT = Path(__file__).resolve().parents[1]
+T1_YAML = ROOT / "examples/RL/config_T1_rank_add.yaml"
 
 
 def write_latent(path, vectors):
@@ -36,7 +39,7 @@ def references(tmp_path):
 
 def test_exact_distances_and_right_cdf(references):
     latent, variance, vectors = references
-    calibration = RankAddCalibration(latent, variance)
+    calibration = RankAddCalibration(latent, variance, k=20, threshold=0.9)
     pairwise = np.linalg.norm(vectors[:, None] - vectors[None, :], axis=-1)
     np.fill_diagonal(pairwise, np.inf)
     expected_loo = np.sort(np.sort(pairwise, axis=1)[:, :20].mean(axis=1))
@@ -61,14 +64,16 @@ def test_invalid_calibration(references, tmp_path):
     with pytest.raises(FileNotFoundError, match="not_present"):
         locate_file(tmp_path / "not_present.csv", reference=True)
     with pytest.raises(ValueError, match="knn_k"):
-        RankAddCalibration(latent, variance, k=len(vectors))
+        RankAddCalibration(latent, variance, k=len(vectors), threshold=0.9)
+    with pytest.raises(ValueError, match="rank_add_threshold"):
+        RankAddCalibration(latent, variance, k=20, threshold=1.1)
     invalid = tmp_path / "invalid.csv"
     pd.DataFrame({"Ensemble_Variance": [-1]}).to_csv(invalid, index=False)
     with pytest.raises(ValueError, match="negative"):
-        RankAddCalibration(latent, invalid)
+        RankAddCalibration(latent, invalid, k=20, threshold=0.9)
     with pytest.raises(ValueError, match="columns"):
-        RankAddCalibration(variance, latent)
-    calibration = RankAddCalibration(latent, variance)
+        RankAddCalibration(variance, latent, k=20, threshold=0.9)
+    calibration = RankAddCalibration(latent, variance, k=20, threshold=0.9)
     with pytest.raises(ValueError, match="300-dimensional"):
         calibration.score([0], 1)
 
@@ -96,9 +101,10 @@ def reward_factory(monkeypatch):
                         lambda *a, **kw: (StandardScaler(np.array([5.]), np.array([2.])), None))
 
     def build(**kwargs):
-        return MPNN_reward.MPNNReward0(MPNN_reward.MPNNReward0Config(
-            gpu=-1, prop_model1="0", prop_model2="1", prop_model3="2", **kwargs,
-        ))
+        options = {"class": "MPNNReward0", "gpu": -1, "prop_model1": "0", "prop_model2": "1", "prop_model3": "2"}
+        options.update(kwargs)
+        reward, _ = obj_from_config(lambda _: MPNN_reward.MPNNReward0, OmegaConf.create(options))
+        return reward
 
     return build
 
@@ -123,12 +129,8 @@ def test_legacy_epi_precedes_ale(reward_factory):
     assert reward.calc_score(molecule("CC")) == 0
 
 
-@pytest.mark.parametrize("use_final_reward", [False, True])
-def test_rank_threshold_in_step_and_final_reward(
-    references, reward_factory, monkeypatch, tmp_path, use_final_reward,
-):
-    latent, variance, _ = references
-
+@pytest.fixture
+def fixed_t1_checkpoint(monkeypatch, tmp_path):
     class FixedT1Predictor:
         def __init__(self, *args):
             self.calls = 0
@@ -146,11 +148,22 @@ def test_rank_threshold_in_step_and_final_reward(
     fingerprint_path = tmp_path / "test.pt"
     fingerprint_path.touch()
     monkeypatch.setattr(MPNN_reward, "ChempropT1Predictor", FixedT1Predictor)
+    return str(fingerprint_path)
+
+
+@pytest.mark.parametrize("use_final_reward", [False, True])
+def test_rank_threshold_in_step_and_final_reward(
+    references, reward_factory, fixed_t1_checkpoint, use_final_reward,
+):
+    latent, variance, _ = references
+    model_paths = dict.fromkeys(("prop_model1", "prop_model2", "prop_model3"), fixed_t1_checkpoint)
     pd.DataFrame({"Ensemble_Variance": [0, 0, 0, 0, 10]}).to_csv(variance, index=False)
     reward = reward_factory(
         rank_add_enabled=True, rank_add_latent_csv=str(latent), rank_add_variance_csv=str(variance),
-        rank_add_fingerprint_checkpoint=str(fingerprint_path), rank_add_chemprop_python="fixture",
+        rank_add_fingerprint_checkpoint=fixed_t1_checkpoint, rank_add_chemprop_python="fixture",
+        knn_k=20, rank_add_threshold=0.9,
         use_final_reward=use_final_reward, valid_step_reward=0.4, reuse_step_score=True,
+        **model_paths,
     )
     current_state = molecule("C")
     current_state.score = 2
@@ -169,8 +182,10 @@ def test_rank_threshold_in_step_and_final_reward(
     pd.DataFrame({"Ensemble_Variance": [0, 0, 0, 0, 0]}).to_csv(variance, index=False)
     rejected_reward = reward_factory(
         rank_add_enabled=True, rank_add_latent_csv=str(latent), rank_add_variance_csv=str(variance),
-        rank_add_fingerprint_checkpoint=str(fingerprint_path), rank_add_chemprop_python="fixture",
+        rank_add_fingerprint_checkpoint=fixed_t1_checkpoint, rank_add_chemprop_python="fixture",
+        knn_k=20, rank_add_threshold=0.9,
         use_final_reward=use_final_reward, valid_step_reward=0.4, reuse_step_score=True,
+        **model_paths,
     )
     variance.unlink()
     latent.unlink()
@@ -183,19 +198,56 @@ def test_rank_threshold_in_step_and_final_reward(
     assert rejected_reward._t1_predictor.calls == 2
 
 
-def test_yaml_reward_schema():
-    path = ROOT / "examples/RL/config_T1_rank_add.yaml"
-    config = OmegaConf.load(path).trainer.reward
+def test_yaml_reward_schema_without_environment(monkeypatch):
+    for name in (
+        "DATASET_DIR", "MODEL_DIR", "OUTDIR", "T1_REWARD_MODEL_0", "T1_REWARD_MODEL_1",
+        "T1_REWARD_MODEL_2", "T1_CHEMPROP_PYTHON", "T1_FINGERPRINT_CHECKPOINT",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    example = OmegaConf.load(T1_YAML)
+    OmegaConf.resolve(example)
+    config = example.trainer.reward
     config.pop("class")
     schema = OmegaConf.merge(OmegaConf.structured(MPNN_reward.MPNNReward0Config), config)
-    assert schema.rank_add_enabled and schema.knn_k == 20
+    base_fields = {field.name for field in fields(BaseMolRewardConfig)}
+    assert set(config) - base_fields == set(schema) - base_fields
+    assert schema.rank_add_enabled and schema.knn_k == 20 and schema.rank_add_threshold == 0.9
+
+
+def test_enabled_filter_requires_yaml_parameters(reward_factory):
+    with pytest.raises(ValueError, match="knn_k, rank_add_threshold.*trainer.reward"):
+        reward_factory(rank_add_enabled=True)
+
+
+def test_yaml_k_and_threshold_reach_reward(references, reward_factory, fixed_t1_checkpoint):
+    latent, variance, _ = references
+    config = OmegaConf.load(T1_YAML).trainer.reward
+    config.update({
+        "knn_k": 5, "rank_add_threshold": 0.74,
+        "rank_add_latent_csv": str(latent), "rank_add_variance_csv": str(variance),
+        "rank_add_fingerprint_checkpoint": fixed_t1_checkpoint,
+        "prop_model1": fixed_t1_checkpoint, "prop_model2": fixed_t1_checkpoint, "prop_model3": fixed_t1_checkpoint,
+    })
+    reward = reward_factory(**config)
+    state = molecule("CCO")
+    assert reward.calc_score(state) == 0.0
+    assert state.score_dict["Rank_Add"] == 0.75
+    assert state.score_dict["Rank_Add_Rejected"] is True
+    assert "KNN_Distance_K5" in state.score_dict
 
 
 @pytest.fixture(scope="module")
-def chemprop2_inputs(tmp_path_factory):
-    python = os.environ.get("T1_TEST_CHEMPROP_PYTHON")
-    if not python:
-        pytest.skip("Set T1_TEST_CHEMPROP_PYTHON to run the Chemprop 2 parity test")
+def chemprop2_python():
+    configured_python = OmegaConf.load(T1_YAML).trainer.reward.rank_add_chemprop_python
+    python = ROOT / Path(configured_python).expanduser()
+    if not python.is_file():
+        pytest.skip(f"Chemprop 2 Python from config_T1_rank_add.yaml is unavailable: {python}")
+    return python
+
+
+@pytest.fixture(scope="module")
+def chemprop2_inputs(tmp_path_factory, chemprop2_python):
+    python = chemprop2_python
     directory = tmp_path_factory.mktemp("chemprop2")
     model_path = directory / "model.pt"
     source = """
@@ -214,7 +266,7 @@ models.save_model(sys.argv[1], model)
     pd.DataFrame({"SMILES": smiles}).to_csv(csv_path, index=False)
     expected_path = directory / "fingerprints_0.csv"
     subprocess.run([
-        str(Path(python).with_name("chemprop")), "fingerprint", "--test-path", str(csv_path),
+        str(python.with_name("chemprop")), "fingerprint", "--test-path", str(csv_path),
         "--model-path", str(model_path), "--smiles-columns", "SMILES", "--ffn-block-index", "-1",
         "--accelerator", "cpu", "--devices", "1", "--batch-size", "64",
         "--output", str(directory / "fingerprints.csv"),
@@ -223,13 +275,10 @@ models.save_model(sys.argv[1], model)
 
 
 @pytest.mark.parametrize("predictor_name", ["MveFFN", "RegressionFFN"])
-def test_t1_predictor_worker_with_chemprop2_regression(tmp_path, predictor_name):
-    python = os.environ.get("T1_TEST_CHEMPROP_PYTHON")
-    if not python:
-        pytest.skip("Set T1_TEST_CHEMPROP_PYTHON to test the Chemprop 2 MVE worker")
-
+def test_t1_predictor_worker_with_chemprop2_regression(tmp_path, predictor_name, chemprop2_python):
     from rjt_rl.rl.rewards.chemprop_t1_predictor import ChempropT1Predictor
 
+    python = chemprop2_python
     checkpoints = [tmp_path / f"mve_{i}.pt" for i in range(3)]
     create_model = """
 import sys

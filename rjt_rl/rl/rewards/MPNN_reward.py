@@ -9,7 +9,7 @@ from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
 from rjt_rl.rl.envs.states import State
 from .base_mol_reward import BaseMolReward, BaseMolRewardConfig
 from .chemprop_t1_predictor import ChempropT1Predictor
-from .rank_add import RankAddCalibration, T1_REFERENCE_DIR, locate_file
+from .rank_add import RankAddCalibration, locate_file
 from argparse import Namespace
 import csv
 from typing import List, Optional
@@ -20,25 +20,21 @@ from tqdm import tqdm
 
 from chemprop.utils import load_checkpoint, load_scalers,load_args
 
-T1_FINGERPRINT_CHECKPOINT = (
-    "/data/Niuxinxin/chemprop-train/Ensemble-Model/"
-    "reduction_potential_T1 (eV)_default_GPU0_ep100_20261120_115730/model/model_0/best.pt"
-)
-
-
 @dataclass
 class MPNNReward0Config(BaseMolRewardConfig):
-    knn_k: int = 20
+    knn_k: Optional[int] = None
+    rank_add_threshold: Optional[float] = None
     # Unspecified preserves existing SA/TPSA runs without a T1 checkpoint.
     rank_add_enabled: Optional[bool] = None
-    rank_add_latent_csv: str = str(T1_REFERENCE_DIR / "reduction_input_T1_latent_0.csv")
-    rank_add_variance_csv: str = str(T1_REFERENCE_DIR / "T1_Distance_vs_Variance.csv")
+    rank_add_latent_csv: Optional[str] = None
+    rank_add_variance_csv: Optional[str] = None
     rank_add_fingerprint_checkpoint: Optional[str] = None
     rank_add_chemprop_python: Optional[str] = None
 
 
 class MPNNReward0(BaseMolReward):
     _rank_add: Optional[RankAddCalibration] = None
+    _t1_predictor: Optional[ChempropT1Predictor] = None
 
     @staticmethod
     def get_config_class() -> type[MPNNReward0Config]:
@@ -53,14 +49,20 @@ class MPNNReward0(BaseMolReward):
             enabled = bool(getattr(config, "rank_add_fingerprint_checkpoint", None))
 
         if enabled:
+            required = (
+                "knn_k", "rank_add_threshold", "rank_add_latent_csv", "rank_add_variance_csv",
+                "rank_add_chemprop_python", "rank_add_fingerprint_checkpoint",
+                "prop_model1", "prop_model2", "prop_model3",
+            )
+            missing = [key for key in required if getattr(config, key) in (None, "")]
+            if missing:
+                raise ValueError(f"Set {', '.join(missing)} under trainer.reward to enable Rank_Add")
             latent_path = locate_file(config.rank_add_latent_csv, reference=True)
             variance_path = locate_file(config.rank_add_variance_csv, reference=True)
-            fingerprint_checkpoint = locate_file(
-                config.rank_add_fingerprint_checkpoint or T1_FINGERPRINT_CHECKPOINT
+            fingerprint_checkpoint = locate_file(config.rank_add_fingerprint_checkpoint)
+            self._rank_add = RankAddCalibration(
+                latent_path, variance_path, k=config.knn_k, threshold=config.rank_add_threshold,
             )
-            if not config.rank_add_chemprop_python:
-                raise ValueError("Set rank_add_chemprop_python to the Chemprop 2 environment's Python")
-            self._rank_add = RankAddCalibration(latent_path, variance_path, config.knn_k)
 
         paths = (config.prop_model1, config.prop_model2, config.prop_model3)
         self._t1_predictor = None

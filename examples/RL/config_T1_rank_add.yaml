@@ -2,9 +2,9 @@ trainer:
   gpu: 0
   seed: 2
   steps: 50000
-  outdir: ${oc.env:OUTDIR}
-  vocab: ${oc.env:DATASET_DIR}/FORMAT_vocab.csv
-  pretrained_model: ${oc.env:MODEL_DIR}/FORMAT_best_model.pt
+  outdir: results/t1-rank-add
+  vocab: data/FORMAT_vocab.csv
+  pretrained_model: /data/NXX-data/RL-uncertainty/GNN_finetune_model/FORMAT_best_model.pt
   snap_freq: 1024
   resume: ${trainer.outdir}/last_snap.pt
   init_smiles: CC
@@ -29,17 +29,19 @@ trainer:
     reuse_step_score: true
     use_final_reward: false
     score_until_dup_count: 2
-    prop_model1: ${oc.env:T1_REWARD_MODEL_0}
-    prop_model2: ${oc.env:T1_REWARD_MODEL_1}
-    prop_model3: ${oc.env:T1_REWARD_MODEL_2}
+    # Set these to the three Chemprop 2 T1 reward checkpoints on the training server.
+    prop_model1: /data/NXX-data/RL-uncertainty/GNN_finetune_model/reduction_potential_T1/model_0/model.pt
+    prop_model2: /data/NXX-data/RL-uncertainty/GNN_finetune_model/reduction_potential_T1/model_1/model.pt
+    prop_model3: /data/NXX-data/RL-uncertainty/GNN_finetune_model/reduction_potential_T1/model_2/model.pt
     trusted_legacy_checkpoint: true
     ALE: 0.0
     EPI: 0.0
     rank_add_enabled: true
     knn_k: 20
+    rank_add_threshold: 0.9
     rank_add_latent_csv: /data/NXX-data/RL-uncertainty/GNN_finetune_model/reduction_potential_T1/reduction_input_T1_latent_0.csv
     rank_add_variance_csv: /data/NXX-data/RL-uncertainty/GNN_finetune_model/reduction_potential_T1/T1_Distance_vs_Variance.csv
-    rank_add_chemprop_python: ${oc.env:T1_CHEMPROP_PYTHON}
-    rank_add_fingerprint_checkpoint: ${oc.env:T1_FINGERPRINT_CHECKPOINT}
+    rank_add_chemprop_python: .venv-chemprop2/bin/python
+    rank_add_fingerprint_checkpoint: '/data/Niuxinxin/chemprop-train/Ensemble-Model/reduction_potential_T1 (eV)_default_GPU0_ep100_20261120_115730/model/model_0/best.pt'
 logger:
   level: info

@@ -6,8 +6,6 @@ import pandas as pd
 from sklearn.neighbors import NearestNeighbors
 
 LATENT_DIM = 300
-RANK_ADD_THRESHOLD = 0.9
-T1_REFERENCE_DIR = Path("/data/NXX-data/RL-uncertainty/GNN_finetune_model/reduction_potential_T1")
 
 
 def locate_file(value, *, reference=False):
@@ -46,8 +44,11 @@ def _read_numeric(path, columns):
 
 
 class RankAddCalibration:
-    def __init__(self, latent_path, variance_path, k=20):
+    def __init__(self, latent_path, variance_path, *, k: int, threshold: float):
+        if not 0 <= threshold <= 1:
+            raise ValueError(f"Expected rank_add_threshold in [0, 1], got {threshold}")
         self.k = k
+        self.threshold = threshold
         vectors = _read_numeric(latent_path, [f"fp_{i}" for i in range(LATENT_DIM)])
         variances = _read_numeric(variance_path, ["Ensemble_Variance"]).ravel()
         if not 1 <= k < len(vectors):
@@ -85,5 +86,5 @@ class RankAddCalibration:
             "Distance_Rank": distance_rank,
             "Variance_Rank": variance_rank,
             "Rank_Add": rank_add,
-            "Rank_Add_Rejected": rank_add > RANK_ADD_THRESHOLD,
+            "Rank_Add_Rejected": rank_add > self.threshold,
         }
