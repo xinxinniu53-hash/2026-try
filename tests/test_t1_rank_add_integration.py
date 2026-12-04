@@ -15,6 +15,7 @@ from rjt_rl.rl.rewards.MPNN_reward import MPNNReward0
 from rjt_rl.rl.rewards.chemprop_fingerprint import ChempropFingerprint
 from rjt_rl.rl.rewards.chemprop_t1_predictor import ChempropT1Predictor
 from rjt_rl.rl.rewards.rank_add import LATENT_DIM, locate_file
+from rjt_rl.rl.training.rjt_ppo_trainer import RJTPPOTrainer
 from rjt_rl.utils.config_wrapper import validate_config_by_class
 
 
@@ -29,12 +30,19 @@ def test_launcher_sets_project_root(tmp_path, pytestconfig, location):
     trainer = project / "scripts/rl/train_ppo.py"
     trainer.parent.mkdir(parents=True)
     trainer.write_text(
-        "import json, os, sys\n"
-        "print(json.dumps([os.getcwd(), sys.argv[1:]]))\n",
+        "import json, os, sys, rjt_rl\n"
+        "print(json.dumps([os.getcwd(), sys.argv[1:], rjt_rl.SOURCE]))\n",
         encoding="utf-8",
     )
+    stale_source = tmp_path / "installed source"
+    for parent, source in ((project, "checkout"), (stale_source, "stale")):
+        package = parent / "rjt_rl"
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text(f"SOURCE = {source!r}\n", encoding="utf-8")
+
     env = os.environ.copy()
     env["PATH"] = os.pathsep.join((str(Path(sys.executable).parent), env.get("PATH", "")))
+    env["PYTHONPATH"] = str(stale_source)
     command = ["bash", launcher]
     paths = {
         "default": Path("examples/RL/config_T1_rank_add.yaml"),
@@ -47,7 +55,7 @@ def test_launcher_sets_project_root(tmp_path, pytestconfig, location):
         command, cwd=tmp_path, env=env, check=True, capture_output=True, text=True,
     )
     expected = project / paths[location]
-    assert json.loads(result.stdout) == [str(project), [f"yaml={expected}"]]
+    assert json.loads(result.stdout) == [str(project), [f"yaml={expected}"], "checkout"]
 
 
 @pytest.fixture(scope="module")
@@ -58,7 +66,8 @@ def t1_reward_config(pytestconfig):
 
     config = OmegaConf.load(pytestconfig.rootpath / Path(config_path).expanduser())
     OmegaConf.resolve(config)
-    reward = config.trainer.reward
+    trainer = validate_config_by_class(RJTPPOTrainer, config.trainer)
+    reward = trainer.reward.copy()
     assert reward.pop("class") == "MPNNReward0"
     return validate_config_by_class(MPNNReward0, reward)
 

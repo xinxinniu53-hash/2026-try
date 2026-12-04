@@ -9,4 +9,5 @@ if [[ "$CONFIG" != /* ]]; then
     CONFIG="$ROOT/$CONFIG"
 fi
 
-exec python -u "$ROOT/scripts/rl/train_ppo.py" "yaml=$CONFIG"
+# Load rjt_rl from this checkout when an older copy is installed in Python.
+exec python -u -m scripts.rl.train_ppo "yaml=$CONFIG"

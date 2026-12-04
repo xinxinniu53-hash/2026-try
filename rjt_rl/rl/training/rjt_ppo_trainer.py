@@ -10,6 +10,7 @@ from omegaconf import MISSING, OmegaConf
 
 from rjt_rl.rjt.vocab import Vocab, load_vocab
 from rjt_rl.rl.envs.rjt_mol_env import MolEnvBase, RJTMolEnv
+from rjt_rl.rl.envs.symmetry_constraints import validate_init_smiles
 from rjt_rl.rl.models.rjt_policy_net import RJTPolicyNet, RJTPolicyNetConfig
 from rjt_rl.rl.rewards import get_reward_class
 from rjt_rl.utils.config_wrapper import load_class, obj_from_config
@@ -27,6 +28,7 @@ class RJTPPOTrainerConfig(PPOTrainerConfig):
     history: Optional[Any] = None
     standardize_mol: bool = False
     neutralize_mol: bool = False
+    triamine_symmetry: bool = False
 
 
 class RJTPPOTrainer(PPOTrainer):
@@ -37,6 +39,10 @@ class RJTPPOTrainer(PPOTrainer):
     config: RJTPPOTrainerConfig
 
     def __init__(self, config: RJTPPOTrainerConfig) -> None:
+        if config.triamine_symmetry:
+            validate_init_smiles(config.init_smiles)
+        if config.reward is not None and config.reward.get("fixed_aldehyde_smiles") and not config.triamine_symmetry:
+            raise ValueError("COF fragment reward requires trainer.triamine_symmetry: true")
         super().__init__(config)
 
         self.init_smiles = config.init_smiles
@@ -74,6 +80,7 @@ class RJTPPOTrainer(PPOTrainer):
             history=self.history,
             standardize_mol=self.config.standardize_mol,
             neutralize_mol=self.config.neutralize_mol,
+            triamine_symmetry=self.config.triamine_symmetry,
         )
 
     def create_model(self, vocab: Vocab, env: MolEnvBase) -> torch.nn.Module:

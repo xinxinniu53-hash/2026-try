@@ -7,7 +7,9 @@ trainer:
   pretrained_model: /data/NXX-data/RL-uncertainty/results/try/final_snap.pt
   snap_freq: 1024
   resume: ${trainer.outdir}/last_snap.pt
+  # Replace CC with the user-supplied, RJT-vocabulary-compatible triamine before training.
   init_smiles: CC
+  triamine_symmetry: true
   history:
     class: SimpleHistory
     backup_freq: 100
@@ -24,6 +26,8 @@ trainer:
     hidden_size: 128
   reward:
     class: MPNNReward0
+    fixed_aldehyde_smiles: 'O=CC1=CC(C=O)=CC(C2=CC=C(N=C2)C3=CC=C(C=N3)C4=CC(C=O)=CC(C=O)=C4)=C1'
+    aldehyde_carbon_atom_map: null
     valid_step_reward: 0.0
     invalid_step_reward: -0.1
     reuse_step_score: true

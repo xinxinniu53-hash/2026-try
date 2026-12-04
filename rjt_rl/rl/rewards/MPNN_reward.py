@@ -9,6 +9,7 @@ from rdkit.Chem.rdFingerprintGenerator import GetMorganGenerator
 from rjt_rl.rl.envs.states import State
 from .base_mol_reward import BaseMolReward, BaseMolRewardConfig
 from .chemprop_t1_predictor import ChempropT1Predictor
+from .cof_fragment_builder import COFFragmentBuilder
 from .rank_add import RankAddCalibration, locate_file
 from argparse import Namespace
 import csv
@@ -30,11 +31,14 @@ class MPNNReward0Config(BaseMolRewardConfig):
     rank_add_variance_csv: Optional[str] = None
     rank_add_fingerprint_checkpoint: Optional[str] = None
     rank_add_chemprop_python: Optional[str] = None
+    fixed_aldehyde_smiles: Optional[str] = None
+    aldehyde_carbon_atom_map: Optional[int] = None
 
 
 class MPNNReward0(BaseMolReward):
     _rank_add: Optional[RankAddCalibration] = None
     _t1_predictor: Optional[ChempropT1Predictor] = None
+    _cof_fragment_builder: Optional[COFFragmentBuilder] = None
 
     @staticmethod
     def get_config_class() -> type[MPNNReward0Config]:
@@ -47,6 +51,11 @@ class MPNNReward0(BaseMolReward):
         enabled = getattr(config, "rank_add_enabled", None)
         if enabled is None:
             enabled = bool(getattr(config, "rank_add_fingerprint_checkpoint", None))
+        fixed_aldehyde = getattr(config, "fixed_aldehyde_smiles", None)
+        if fixed_aldehyde:
+            if not enabled or config.knn_k != 20 or config.ALE > 0:
+                raise ValueError("COF T1 reward requires Rank_Add, knn_k=20 and ALE disabled")
+            self._cof_fragment_builder = COFFragmentBuilder(fixed_aldehyde, config.aldehyde_carbon_atom_map)
 
         if enabled:
             required = (
@@ -96,24 +105,24 @@ class MPNNReward0(BaseMolReward):
 
     def calc_score(self, state: State) -> float:
         smiles = Chem.MolToSmiles(state.mol)
+        fragment = self._cof_fragment_builder.build(smiles) if self._cof_fragment_builder else None
+        aleatoric = None
         if self._t1_predictor is not None:
             # Chemprop 2 MveFFN applies each checkpoint's output transform;
             # its means and variances are already in the original T1 units.
-            response = self._t1_predictor(smiles)
-            if self.config.ALE > 0 and not response["aleatoric_available"]:
-                raise ValueError(
-                    "ALE reward requires Chemprop MveFFN checkpoints with an "
-                    "aleatoric-variance head; the loaded T1 checkpoint is RegressionFFN. "
-                    "Use EPI-only/no-uncertainty reward or train/load MVE checkpoints."
-                )
+            response = self._t1_predictor(fragment.fragment_smiles if fragment else smiles)
             predictions = [
                 np.asarray([[value]], dtype=float)
                 for value in response["predictions"]
             ]
-            aleatoric = [
-                np.asarray([[value]], dtype=float)
-                for value in response["aleatoric_variances"]
-            ]
+            if fragment is None:
+                if self.config.ALE > 0 and not response["aleatoric_available"]:
+                    raise ValueError(
+                        "ALE reward requires Chemprop MveFFN checkpoints with an "
+                        "aleatoric-variance head; the loaded T1 checkpoint is RegressionFFN. "
+                        "Use EPI-only/no-uncertainty reward or train/load MVE checkpoints."
+                    )
+                aleatoric = [np.asarray([[value]], dtype=float) for value in response["aleatoric_variances"]]
         else:
             predictions, aleatoric = [], []
             with torch.no_grad():
@@ -127,16 +136,15 @@ class MPNNReward0(BaseMolReward):
                     ))
 
         pred1, pred2, pred3 = predictions
-        ale1, ale2, ale3 = aleatoric
         avg_preds = float(((pred1 + pred2 + pred3) / 3)[0, 0])
-        avg_ale_uncs = float(((ale1 + ale2 + ale3) / 3)[0, 0])
         avg_epi_uncs = float(np.var(np.stack(predictions, axis=0), axis=0, ddof=0)[0, 0])
 
-        state.score_dict = {
-            "avg_preds": avg_preds,
-            "avg_ale_uncs": avg_ale_uncs,
-            "avg_epi_uncs": avg_epi_uncs,
-        }
+        state.score_dict = {"avg_preds": avg_preds, "avg_epi_uncs": avg_epi_uncs}
+        if fragment is not None:
+            state.score_dict.update(Monomer_SMILES=fragment.monomer_smiles, COF_Fragment_SMILES=fragment.fragment_smiles)
+        if aleatoric is not None:
+            ale1, ale2, ale3 = aleatoric
+            state.score_dict["avg_ale_uncs"] = float(((ale1 + ale2 + ale3) / 3)[0, 0])
         if self._rank_add is not None:
             state.score_dict.update({
                 "T1_Ensemble_Variance": avg_epi_uncs,
@@ -150,8 +158,8 @@ class MPNNReward0(BaseMolReward):
 
         if self.config.EPI > 0:
             return 0.0 if avg_epi_uncs > 50 else avg_preds
-        if self.config.ALE > 0:
-            return 0.0 if avg_ale_uncs > 50 else avg_preds
+        if fragment is None and self.config.ALE > 0:
+            return 0.0 if state.score_dict["avg_ale_uncs"] > 50 else avg_preds
         return avg_preds
 
     def step_reward(self, current_state: State, next_state: Optional[State]) -> float:

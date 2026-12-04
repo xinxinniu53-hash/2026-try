@@ -1,5 +1,15 @@
 # T1 KNN Rank_Add 风险过滤
 
+## 三氨基单体与单亚胺片段
+
+`examples/RL/config_T1_rank_add.yaml` 启用 `trainer.triamine_symmetry` 和 `trainer.reward.fixed_aldehyde_smiles`。请把 `trainer.init_smiles` 填为实验所用的三氨基单体。占位值 `CC` 会在载入 checkpoint 前触发配置错误。初始分子必须连通，能由配置的 RJT 词表完整重建，且三个伯胺氮能被同一个三阶图自动同构循环置换。为保证最终片段总共保留三个 CHO，三氨基单体本身不能带 CHO。
+
+RJT 动作先在副本中解析为实际共享的一个原子或一条键。构建器用已解码结构的全分子自动同构映射投影该连接位点，在每个等价位点放入同一词表片段，并给解码器传入确切的共享原子索引。完成整批编辑后，只有通过价态、旧分子图、NH₂ 身份和三阶对称性检查的状态会提交给环境。任何失败都按原有无效动作流程处理。自动同构超过 4096 个、同一融合键出现无法相容的方向或超过 RJT 节点与邻居上限时，会整体回滚。
+
+固定醛基的四个 CHO 属于同一图自动同构轨道，因此当前配置的 `aldehyde_carbon_atom_map` 可以设为 `null`。换用具有不等价 CHO 的醛基时，在目标醛碳上添加唯一正整数原子映射，例如 `[CH:9](=O)`，并将该配置项设为 `9`。片段构建结果报告两个输入各自的零基原子索引和反应前后的官能团计数。构建器只形成一个 `C=N`，去除一个醛氧与两个胺氢，产物保留三个 CHO 和两个 NH₂。
+
+PPO 的分子状态始终是三氨基单体。奖励使用单亚胺产物的一次 Chemprop 调用，三个 T1 均值、总体 EPI 方差和 300 维隐向量均来自该产物。此模式只使用 EPI 方差，继续按 YAML 中的 `K=20` 和原 Rank_Add 门限进行筛选。参考 CSV 按原配置读取。
+
 ## 实现与科学约定
 
 - 三个 T1 奖励 checkpoint 均由独立 Chemprop 2.3.1 Python 进程加载，避免与仓库内置旧版 Chemprop 冲突。该进程同时提取模型 0 的 300 维隐向量，并用三个 Chemprop 2 回归模型输出预测均值；同时兼容 `RegressionFFN` 和 `MveFFN`。MVE 模型提供 aleatoric 方差，普通 `RegressionFFN` 没有方差输出，此时仅将 aleatoric 方差记录为 0（不可用于 ALE 奖励）。隐向量采用与 `chemprop fingerprint --ffn-block-index -1` 一致的 `model.encoding(..., i=-1)`、默认 V2 分子图特征。Chemprop 2 的输出变换已在模型内部应用，预测均值处于原始目标单位，不再额外调用旧版 scaler。若使用 `RegressionFFN`，只能计算三个模型均值的 EPI 方差；启用 ALE 奖励会明确报错。若指纹 checkpoint 与模型 0 路径相同，只加载一次。
@@ -54,11 +64,11 @@ nohup bash examples/RL/run_config_T1_rank_add.sh > config_T1_rank_add.log 2>&1 &
 nohup bash examples/RL/run_config_T1_rank_add.sh path/to/experiment.yaml > experiment.log 2>&1 &
 ```
 
-CPU 验证或训练时将 YAML 的 `trainer.gpu` 设为 `-1`。如需单独验证分子，从仓库根目录运行以下命令。
+CPU 验证或训练时将 YAML 的 `trainer.gpu` 设为 `-1`。如需单独验证分子，从仓库根目录运行以下命令，将 `TRIAMINE_SMILES` 换成要计算的三氨基单体。
 
 ```bash
 python -m scripts.rl.validate_t1_rank_add \
-  --yaml examples/RL/config_T1_rank_add.yaml --smiles CCO --smiles 'O=Cc1ccccc1'
+  --yaml examples/RL/config_T1_rank_add.yaml --smiles 'TRIAMINE_SMILES'
 ```
 
 可给验证命令追加 `--ordered-reference-smiles /path/to/original_order.csv`，使用原始行顺序的 `SMILES` CSV 抽样比较既有向量，输出最大绝对误差。这个检查只读取参考文件并重算少量锚点，不生成新的参考分布。

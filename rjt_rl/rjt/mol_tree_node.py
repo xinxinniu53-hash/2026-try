@@ -81,6 +81,7 @@ class MolTreeNode(object):
         self.parent = None
 
         self.node_slots = {}
+        self.fixed_atom_slots: dict[int, tuple[tuple[int, int], ...]] = {}
         self.node_probs = {}
 
         self.site_used = [0] * self.size()

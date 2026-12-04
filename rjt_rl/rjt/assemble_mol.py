@@ -349,7 +349,19 @@ def dfs_assm(
                 logger.debug("Invalid site info (ignored)")
             continue
 
-        if smol_size <= 2 or nmol_size <= 2:
+        fixed_pairs = getattr(cur_node, "fixed_atom_slots", {}).get(nei_nid)
+        if fixed_pairs is not None:
+            # Symmetric edits pin the exact shared atoms instead of using slot scores.
+            amap = {}
+            for cur_local, nei_local in fixed_pairs:
+                current = cur_mol.GetAtomWithIdx(cur_amap[cur_local])
+                incoming = nei.mol.GetAtomWithIdx(nei_local)
+                if not atom_equal(current, incoming):
+                    raise ValueError("Fixed attachment atoms do not match")
+                amap[nei_local] = current.GetIdx()
+                cur_node.site_used[cur_local] += 1
+                nei.site_used[nei_local] += 1
+        elif smol_size <= 2 or nmol_size <= 2:
             if isinstance(self_attach_aids, tuple):
                 sat_aid = self_attach_aids[0]
             else:
